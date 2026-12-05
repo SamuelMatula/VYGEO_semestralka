@@ -4,6 +4,7 @@
 
   var cfg = window.APP_CONFIG;
   var orthoBounds = L.latLngBounds(cfg.map.orthoBounds);
+  var viewBounds = L.latLngBounds(cfg.map.viewBounds || cfg.map.orthoBounds);
   var appEl = document.querySelector('.app');
   var mobileQuery = window.matchMedia('(max-width: 760px)');
 
@@ -19,7 +20,7 @@
     maxZoom: cfg.map.maxZoom,
     zoomControl: false,
   });
-  map.fitBounds(orthoBounds, { padding: [20, 20] });
+  map.fitBounds(viewBounds, { padding: [20, 20] });
   map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
   L.control.zoom({ position: 'topright', zoomInTitle: 'Přiblížit', zoomOutTitle: 'Oddálit' }).addTo(map);
   L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
@@ -65,9 +66,16 @@
       // Pole štýlov = viac čiar cez seba (napr. fialová cyklostezka so žltým stredom)
       var styles = Array.isArray(def.style) ? def.style : [def.style || {}];
       var group = L.featureGroup([], { attribution: def.attribution });
+      // Vlastný pane = pevné poradie kreslenia (zIndex), nezávisle od poradia zapínania
+      var pane = 'overlayPane';
+      if (def.zIndex) {
+        pane = 'pane-' + def.id;
+        if (!map.getPane(pane)) map.createPane(pane).style.zIndex = def.zIndex;
+      }
       var parts = styles.map(function (style, i) {
         var top = i === styles.length - 1;
         return L.geoJSON(null, {
+          pane: pane,
           style: function () { return style; },
           interactive: top,
           filter: function (f) { return top || f.geometry.type !== 'Point'; },
@@ -267,7 +275,7 @@
   new ButtonControl({
     title: 'Zobrazit celé území',
     html: icon('home'),
-    onClick: function () { map.fitBounds(orthoBounds, { padding: [20, 20] }); },
+    onClick: function () { map.fitBounds(viewBounds, { padding: [20, 20] }); },
   }).addTo(map);
 
   new ButtonControl({
@@ -455,7 +463,7 @@
         if (item.misto) return showFeature(item.misto);
         setOverlay(item.vrstva, true);
         if (mobileQuery.matches) togglePanel(false);
-        map.flyToBounds(orthoBounds, { padding: [20, 20], duration: 0.8 });
+        map.flyToBounds(viewBounds, { padding: [20, 20], duration: 0.8 });
         var def = cfg.overlays.filter(function (d) { return d.id === item.vrstva; })[0];
         if (def) toast('Zapnuta vrstva „' + def.name + '“.');
       });

@@ -9,8 +9,10 @@ window.APP_CONFIG = {
   eyebrow: 'Rekreační les · Olomouc',
 
   map: {
-    // Rozsah vlastného ortofota (dlaždice z Agisoftu, zoom 14–21)
-    orthoBounds: [[49.56564, 17.278919], [49.570872, 17.290077]],
+    // Rozsah vlastného ortofota (dlaždice z Agisoftu dorovnané na ortofoto ČÚZK, zoom 14–21)
+    orthoBounds: [[49.56565, 17.27933], [49.57072, 17.28944]],
+    // Úvodný výrez = celý Holický les (data/les.geojson)
+    viewBounds: [[49.56558, 17.27922], [49.57108, 17.28942]],
     minZoom: 7,
     maxZoom: 22,
   },
@@ -68,6 +70,58 @@ window.APP_CONFIG = {
       },
     },
     {
+      id: 'cyklostezka',
+      name: 'Stávající cyklostezka',
+      source: 'vektorizace z našeho ortofota',
+      type: 'geojson',
+      url: 'data/cyklostezka.geojson',
+      visible: true,
+      zIndex: 420,
+      style: [
+        { color: '#6d19e0', weight: 8, lineCap: 'round', lineJoin: 'round' },
+        { color: '#ead94f', weight: 3, lineCap: 'round', lineJoin: 'round' },
+      ],
+      legend: { type: 'line-cased' },
+      popup: {
+        title: 'Cyklostezka',
+        text: 'Asfaltová stezka pro pěší, cyklisty a bruslaře. Úsek dlouhý 1 626 m otevřený v roce 2018 propojil Holice s Novým Světem, v roce 2022 přibylo dalších 526 m.',
+      },
+    },
+    {
+      id: 'cyklostezka-plan',
+      name: 'Plánovaná cyklostezka a in-line okruh',
+      source: 'mapa na informační tabuli v lese',
+      type: 'geojson',
+      url: 'data/cyklostezka_plan.geojson',
+      visible: true,
+      zIndex: 410,
+      // Horná neviditeľná čiara slúži len na klikanie (medzery v prerušovanej čiare nie sú klikateľné)
+      style: [
+        { color: '#6d19e0', weight: 4, dashArray: '10 8', lineCap: 'butt' },
+        { color: '#6d19e0', weight: 14, opacity: 0 },
+      ],
+      legend: { type: 'line-dashed', color: '#6d19e0' },
+      popup: {
+        title: 'Plánovaná cyklostezka a in-line okruh',
+        text: 'Orientační vedení podle mapy na informační tabuli v lese. Skutečná trasa se může lišit.',
+      },
+    },
+    {
+      id: 'les',
+      name: 'Hranice Holického lesa',
+      source: 'vektorizace z ortofota a mapy na informační tabuli',
+      type: 'geojson',
+      url: 'data/les.geojson',
+      visible: true,
+      zIndex: 390,
+      style: { color: '#8cc119', weight: 4, opacity: 0.95, fill: false },
+      legend: { type: 'outline', color: '#8cc119' },
+      popup: {
+        title: 'Holický les',
+        text: 'Rekreační les mezi Holicemi, Novými Sady a Novým Světem. Ohraničuje ho silnice na západě a jihu, polní cesta na severu a železniční trať na východě.',
+      },
+    },
+    {
       id: 'dron-orto',
       name: 'Naše ortofoto z dronu',
       source: 'vlastní snímkování',
@@ -89,6 +143,7 @@ window.APP_CONFIG = {
       type: 'geojson',
       url: 'data/rozliv_q20.geojson',
       visible: false,
+      zIndex: 380,
       style: { color: '#1c5f9c', weight: 1, opacity: 0.9, fillColor: '#2f80c8', fillOpacity: 0.32 },
       legend: { type: 'polygon', color: '#2f80c8' },
       popup: {
@@ -97,15 +152,6 @@ window.APP_CONFIG = {
       },
       attribution: 'Rozliv Q20: Statutární město Olomouc',
     },
-    /*
-     * Pripravené štýly podľa návrhu značiek, doplníme po dodaní geometrie:
-     * { id: 'cyklostezka', name: 'Stávající cyklostezka', type: 'geojson', url: 'data/cyklostezka.geojson',
-     *   style: [{ color: '#6d19e0', weight: 8 }, { color: '#ead94f', weight: 3 }], legend: { type: 'line-cased' } },
-     * { id: 'cyklostezka-plan', name: 'Plánovaná cyklostezka', type: 'geojson', url: 'data/cyklostezka_plan.geojson',
-     *   style: { color: '#6d19e0', weight: 5, dashArray: '10 8', lineCap: 'butt' }, legend: { type: 'line-dashed', color: '#6d19e0' } },
-     * { id: 'les', name: 'Holický les', type: 'geojson', url: 'data/les.geojson',
-     *   style: { color: '#8cc119', weight: 4, fill: false }, legend: { type: 'outline', color: '#8cc119' } },
-     */
   ],
 
   // Časová os (záložka Historie). `misto` = id prvku v data/objekty.geojson, `vrstva` = id vrstvy
@@ -137,8 +183,10 @@ window.APP_CONFIG = {
   ],
 
   sources: [
-    { name: 'Ortofoto z dronu', detail: 'vlastní snímkování, zpracováno v Agisoft Metashape' },
+    { name: 'Ortofoto z dronu', detail: 'vlastní snímkování, zpracováno v Agisoft Metashape a dorovnáno na Ortofoto ČR' },
     { name: 'Objekty v lese a fotografie', detail: 'vlastní sběr v terénu' },
+    { name: 'Cyklostezky a hranice lesa', detail: 'vlastní vektorizace z ortofota' },
+    { name: 'Plánovaná cyklostezka a in-line okruh', detail: 'mapa na informační tabuli v Holickém lese, orientačně' },
     { name: 'Texty o Holickém lese', detail: 'tým projektu' },
     { name: 'Základní mapa ČR, Ortofoto ČR', detail: 'ČÚZK', url: 'https://geoportal.cuzk.gov.cz/' },
     { name: 'OpenStreetMap', detail: 'přispěvatelé OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' },
