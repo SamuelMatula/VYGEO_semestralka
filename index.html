@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Mapová aplikace – VYGEO 2026</title>
-  <meta name="description" content="Mapová aplikace s vlastním ortofotem z dronu. Semestrální projekt předmětu Vývoj geoaplikací, KGI UP Olomouc.">
+  <title>Holický les – mapová aplikace</title>
+  <meta name="description" content="Holický les v Olomouci: rekreační les na mapě s vlastním ortofotem z dronu, historií a fotografiemi. Semestrální projekt předmětu Vývoj geoaplikací, KGI UP Olomouc.">
+  <meta name="theme-color" content="#165d1b">
+  <link rel="icon" href="img/ikony/pamatny_strom.svg" type="image/svg+xml">
   <link rel="stylesheet" href="lib/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -19,13 +21,52 @@
 
       <nav class="tabs" role="tablist" aria-label="Obsah panelu">
         <button type="button" class="tabs__btn is-active" data-tab="misto" role="tab" aria-selected="true">O místě</button>
+        <button type="button" class="tabs__btn" data-tab="historie" role="tab" aria-selected="false">Historie</button>
         <button type="button" class="tabs__btn" data-tab="vrstvy" role="tab" aria-selected="false">Vrstvy</button>
         <button type="button" class="tabs__btn" data-tab="projekt" role="tab" aria-selected="false">O projektu</button>
       </nav>
 
       <div class="panel__body">
+        <!-- O místě: texty skupiny (Holický les.docx), opravené len preklepy a interpunkcia -->
         <section class="tab" id="tab-misto" role="tabpanel">
-          <p class="placeholder">Sem doplníme texty o lokalitě z podkladů skupiny.</p>
+          <p class="lead">Hledáte prostor, kde se dá dýchat, sportovat a bavit? Jste na správném místě!</p>
+          <p>Vítejte v Holickém lese – nové rekreační zóně, která toho nabízí mnohem víc, než se na první pohled zdá. Tato zelená oáza na jihu Olomouce, rozkládající se mezi městskými částmi Holice, Nové Sady a Nový Svět, je ideálním cílem pro celé rodiny, maminky s dětmi, sportovce, mládež i seniory.</p>
+
+          <dl class="stats">
+            <div class="stats__item"><dt>Plocha lesa</dt><dd>33&nbsp;ha</dd></div>
+            <div class="stats__item"><dt>Vysazených stromů</dt><dd>72&nbsp;000</dd></div>
+            <div class="stats__item stats__item--bike"><dt>Cyklostezek</dt><dd>2&nbsp;152&nbsp;m</dd></div>
+            <div class="stats__item"><dt>Lavičky a odpočívadla</dt><dd>7&nbsp;+&nbsp;2</dd></div>
+          </dl>
+
+          <h2 class="section-title">Co tu najdete</h2>
+          <ul class="poi-list" id="poi-list"></ul>
+
+          <h2 class="content-title">Jak to celé začalo</h2>
+          <p>Příběh Holického lesa se začal psát díky nadšení místních obyvatel. V roce 2008 vznikla petice za vybudování rekreačního lesa a o rok později bylo založeno občanské sdružení (dnešní Spolek pro Holický les). Díky těmto krokům a úspěšné žádosti o evropskou dotaci se v roce 2013 podařilo na ploše 33&nbsp;hektarů vysadit neuvěřitelných 72&nbsp;000 mladých listnatých stromů. Dnes zde zapouští kořeny duby, lípy, habry, javory, olše a jilmy.</p>
+
+          <h2 class="content-title">Za sportem i zábavou</h2>
+          <p>Zásadní zlom pro rozvoj lesa nastal v roce 2018, kdy byla slavnostně otevřena cyklostezka o délce 1&nbsp;626&nbsp;metrů, která bezpečně propojila Holici s Novým Světem. O čtyři roky později (2022) se síť stezek rozrostla o dalších 526&nbsp;metrů. Rodiny s dětmi si od roku 2023 užívají moderní dětské hřiště Stromověže. A když si potřebujete odpočinout, od roku 2021 tu na vás čeká sedm laviček a dvě cykloodpočívadla.</p>
+
+          <h2 class="content-title">Věděli jste, že…?</h2>
+          <ul class="facts">
+            <li>…zde stojí kus historie? Při procházce narazíte na restaurovaný kamenný kříž z roku 1877, který zde byl umístěn v roce 2014. O dva roky později k němu přibyly tři pamětní lípy.</li>
+            <li>…tu rostou stromy slavných? V roce 2018 zde byl vysazen Strom Olgy Havlové a také Strom svobody.</li>
+            <li>…Holický les leží v jednom z nejníže položených míst Olomouce blízko řeky Moravy? Během ničivých povodní v roce 2024 se jednalo o jedno z mála míst ve městě, které bylo částečně zatopeno.</li>
+          </ul>
+
+          <h2 class="content-title">Co se v Holickém lese chystá?</h2>
+          <p>Potenciál Holického lesa je obrovský a rozhodně není uzavřenou kapitolou. Do budoucna se počítá s vybudováním moderního workoutového hřiště, in-line okruhů a s pokračováním navazujících cyklostezek. Možností rozvoje je celá řada a postupně se pracuje na jejich realizaci.</p>
+
+          <p class="closing">V Holickém lese je krásně celý rok. Přijďte si užít den venku, ať už pěšky, na kole, nebo jen tak. Věříme, že zde najdete přesně to, co hledáte.</p>
+
+          <h2 class="section-title">Fotogalerie</h2>
+          <div class="gallery" id="gallery"></div>
+        </section>
+
+        <section class="tab" id="tab-historie" role="tabpanel" hidden>
+          <h2 class="section-title">Od petice k lesu</h2>
+          <ol class="timeline" id="timeline"></ol>
         </section>
 
         <section class="tab" id="tab-vrstvy" role="tabpanel" hidden>
@@ -38,7 +79,7 @@
 
         <section class="tab" id="tab-projekt" role="tabpanel" hidden>
           <h2 class="section-title">O projektu</h2>
-          <p>Semestrální projekt předmětu Vývoj geoaplikací, Katedra geoinformatiky, Univerzita Palackého v Olomouci.</p>
+          <p>Mapová aplikace o Holickém lese vznikla jako semestrální projekt předmětu Vývoj geoaplikací na Katedře geoinformatiky Univerzity Palackého v Olomouci. Spojuje vlastní ortofoto z dronu, vlastní sběr dat v terénu a otevřená data.</p>
           <h2 class="section-title">Autoři</h2>
           <ul class="plain-list" id="team"></ul>
           <h2 class="section-title">Zdroje dat</h2>
@@ -53,6 +94,22 @@
 
     <main class="map" id="map" aria-label="Mapa"></main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Fotografie" hidden>
+    <button type="button" class="lightbox__close" aria-label="Zavřít">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <button type="button" class="lightbox__nav lightbox__nav--prev" aria-label="Předchozí fotografie">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+    <figure class="lightbox__figure">
+      <img class="lightbox__img" alt="">
+      <figcaption class="lightbox__caption"></figcaption>
+    </figure>
+    <button type="button" class="lightbox__nav lightbox__nav--next" aria-label="Další fotografie">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
   </div>
 
   <script src="lib/leaflet/leaflet.js"></script>

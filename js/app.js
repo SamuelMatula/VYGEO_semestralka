@@ -5,9 +5,10 @@
   var cfg = window.APP_CONFIG;
   var orthoBounds = L.latLngBounds(cfg.map.orthoBounds);
   var appEl = document.querySelector('.app');
+  var mobileQuery = window.matchMedia('(max-width: 760px)');
 
   /* ---------- Texty z konfigurácie ---------- */
-  document.title = cfg.title;
+  document.title = cfg.title + ' – mapová aplikace';
   setText('app-eyebrow', cfg.eyebrow);
   setText('app-title', cfg.title);
   setText('app-subtitle', cfg.subtitle);
@@ -45,6 +46,9 @@
 
   /* ---------- Tematické vrstvy ---------- */
   var overlays = {};
+  var loaded = {};    // id vrstvy -> Promise s načítanými dátami
+  var features = {};  // id prvku -> { layer, overlay } pre odkazy z textu a časovej osi
+
   cfg.overlays.forEach(function (def) {
     overlays[def.id] = createOverlay(def);
   });
@@ -58,65 +62,127 @@
       }, def.options));
     }
     if (def.type === 'geojson') {
-      var layer = L.geoJSON(null, {
-        style: function () { return def.style || {}; },
-        pointToLayer: function (feature, latlng) {
-          var iconUrl = pickIcon(def, feature.properties || {});
-          if (iconUrl) {
-            return L.marker(latlng, {
-              icon: L.icon({ iconUrl: iconUrl, iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -14] }),
-              title: (feature.properties || {}).nazov || '',
-            });
-          }
-          return L.circleMarker(latlng, L.extend({ radius: 7, weight: 2, fillOpacity: 0.9 }, def.style || {}));
-        },
-        onEachFeature: function (feature, lyr) {
-          var html = popupHtml(feature.properties || {});
-          if (html) lyr.bindPopup(html, { maxWidth: 300 });
-        },
+      // Pole štýlov = viac čiar cez seba (napr. fialová cyklostezka so žltým stredom)
+      var styles = Array.isArray(def.style) ? def.style : [def.style || {}];
+      var group = L.featureGroup([], { attribution: def.attribution });
+      var parts = styles.map(function (style, i) {
+        var top = i === styles.length - 1;
+        return L.geoJSON(null, {
+          style: function () { return style; },
+          interactive: top,
+          filter: function (f) { return top || f.geometry.type !== 'Point'; },
+          pointToLayer: function (feature, latlng) { return pointLayer(def, feature, latlng); },
+          onEachFeature: top ? function (feature, lyr) { bindFeature(def, feature, lyr); } : undefined,
+        }).addTo(group);
       });
-      fetch(def.url)
+      loaded[def.id] = fetch(def.url)
         .then(function (r) {
           if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
           return r.json();
         })
-        .then(function (data) { layer.addData(data); })
+        .then(function (data) {
+          parts.forEach(function (p) { p.addData(data); });
+          return data;
+        })
         .catch(function (err) {
           console.error('Vrstvu se nepodařilo načíst:', def.url, err);
           toast('Vrstvu „' + def.name + '“ se nepodařilo načíst.');
+          return null;
         });
-      return layer;
+      return group;
     }
     throw new Error('Neznámý typ vrstvy: ' + def.type);
   }
 
-  function pickIcon(def, props) {
-    if (!def.icons) return null;
-    var byType = def.icons.byType || {};
-    return byType[props.typ] || def.icons.default || null;
+  function pointLayer(def, feature, latlng) {
+    var p = feature.properties || {};
+    var cat = def.categories && def.categories[p.typ];
+    if (cat) {
+      return L.marker(latlng, {
+        icon: L.divIcon({
+          className: 'poi-marker',
+          html: '<span class="poi"><img src="' + esc(cat.icon) + '" alt=""></span>',
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+          popupAnchor: [0, -16],
+        }),
+        title: p.nazev || cat.label,
+        zIndexOffset: cat.z || 0,
+        riseOnHover: true,
+      });
+    }
+    return L.circleMarker(latlng, L.extend({ radius: 7, weight: 2, fillOpacity: 0.9 }, def.style || {}));
   }
 
-  function popupHtml(p) {
-    var title = p.nazov || p.name || p.Name || '';
-    var desc = p.popis || p.description || '';
-    if (!title && !desc) return '';
-    var img = p.foto
-      ? '<img class="popup__img" src="img/foto/' + encodeURIComponent(p.foto) + '" alt="' + esc(title) + '" loading="lazy">'
-      : '';
-    return '<div class="popup">' + img +
-      (title ? '<h3 class="popup__title">' + esc(title) + '</h3>' : '') +
-      (desc ? '<p class="popup__text">' + esc(desc) + '</p>' : '') + '</div>';
+  function bindFeature(def, feature, lyr) {
+    var p = feature.properties || {};
+    var id = feature.id || p.id;
+    if (id) features[id] = { layer: lyr, overlay: def.id, typ: p.typ };
+    var html = def.popup
+      ? popupHtml({ title: def.popup.title, text: def.popup.text, source: def.source })
+      : popupHtml({
+        title: p.nazev || p.nazov || p.name || '',
+        text: p.popis || p.description || '',
+        category: def.categories && def.categories[p.typ],
+        photos: [].concat(p.foto || []),
+      });
+    if (html) lyr.bindPopup(html, { minWidth: 240, maxWidth: 260, autoPanPaddingTopLeft: [16, 60] });
   }
+
+  function popupHtml(o) {
+    if (!o.title && !o.text) return '';
+    var html = '<div class="popup">';
+    if (o.photos && o.photos.length) {
+      html += '<button type="button" class="popup__media" data-photos="' + esc(o.photos.join('|')) + '" ' +
+        'data-caption="' + esc(o.title) + '" aria-label="Zobrazit fotografie">' +
+        '<img class="popup__img" src="img/foto/nahled/' + esc(o.photos[0]) + '" alt="">' +
+        (o.photos.length > 1 ? '<span class="popup__count">' + o.photos.length + ' ' + fotoWord(o.photos.length) + '</span>' : '') +
+        '</button>';
+    }
+    if (o.category && o.category.label !== o.title) {
+      html += '<p class="popup__type"><img src="' + esc(o.category.icon) + '" alt="">' + esc(o.category.label) + '</p>';
+    }
+    if (o.title) html += '<h3 class="popup__title">' + esc(o.title) + '</h3>';
+    if (o.text) html += '<p class="popup__text">' + esc(o.text) + '</p>';
+    if (o.source) html += '<p class="popup__source">Zdroj: ' + esc(o.source) + '</p>';
+    return html + '</div>';
+  }
+
+  function fotoWord(n) { return n < 5 ? 'fotky' : 'fotek'; }
 
   function setOverlay(id, on) {
     var layer = overlays[id];
+    if (!layer) return;
     if (on && !map.hasLayer(layer)) layer.addTo(map);
     if (!on && map.hasLayer(layer)) map.removeLayer(layer);
     var input = document.querySelector('input[data-overlay="' + id + '"]');
     if (input) input.checked = on;
   }
 
-  /* ---------- Prepínač vrstiev v paneli ---------- */
+  // Priblíženie na prvok (z časovej osi alebo zoznamu objektov) a otvorenie popupu
+  function showFeature(id) {
+    whenLoaded().then(function () {
+      var f = features[id];
+      if (!f) return;
+      setOverlay(f.overlay, true);
+      if (mobileQuery.matches) togglePanel(false);
+      var target = f.layer.getLatLng ? f.layer.getLatLng() : f.layer.getBounds().getCenter();
+      map.flyTo(target, Math.max(map.getZoom(), 18), { duration: 0.8 });
+      map.once('moveend', function () { f.layer.openPopup(); });
+    });
+  }
+
+  function showLayers(layers) {
+    var bounds = L.featureGroup(layers).getBounds();
+    if (mobileQuery.matches) togglePanel(false);
+    map.flyToBounds(bounds, { padding: [70, 70], maxZoom: 18, duration: 0.8 });
+  }
+
+  function whenLoaded() {
+    return Promise.all(Object.keys(loaded).map(function (k) { return loaded[k]; }));
+  }
+
+  /* ---------- Prepínač vrstiev a legenda v paneli ---------- */
   var baseList = document.getElementById('base-layers');
   cfg.baseLayers.forEach(function (def) {
     baseList.appendChild(layerRow('radio', 'base', def.id, def.name, def.source));
@@ -127,9 +193,10 @@
 
   var overlayList = document.getElementById('overlay-layers');
   cfg.overlays.forEach(function (def) {
-    var row = layerRow('checkbox', 'overlay-' + def.id, def.id, def.name, null, def.legend);
+    var row = layerRow('checkbox', 'overlay-' + def.id, def.id, def.name, def.source, def.legend);
     row.querySelector('input').setAttribute('data-overlay', def.id);
     overlayList.appendChild(row);
+    if (def.categories) overlayList.appendChild(categoryLegend(def.categories));
   });
   overlayList.addEventListener('change', function (e) {
     var id = e.target.getAttribute('data-overlay');
@@ -162,6 +229,18 @@
     }
     row.appendChild(text);
     return row;
+  }
+
+  function categoryLegend(categories) {
+    var ul = document.createElement('ul');
+    ul.className = 'legend-sub';
+    Object.keys(categories).forEach(function (key) {
+      var li = document.createElement('li');
+      li.innerHTML = '<span class="poi poi--small"><img src="' + esc(categories[key].icon) + '" alt=""></span>' +
+        esc(categories[key].label);
+      ul.appendChild(li);
+    });
+    return ul;
   }
 
   // Počiatočný stav
@@ -302,6 +381,140 @@
     return def ? def.id : null;
   }
 
+  /* ---------- Záložka O místě: zoznam objektov a galéria ---------- */
+  var poiList = document.getElementById('poi-list');
+  var poiDef = cfg.overlays.filter(function (d) { return d.categories; })[0];
+  if (poiList && poiDef) {
+    loaded[poiDef.id].then(function () {
+      Object.keys(poiDef.categories).forEach(function (typ) {
+        var cat = poiDef.categories[typ];
+        var items = Object.keys(features)
+          .filter(function (id) { return features[id].overlay === poiDef.id && features[id].typ === typ; })
+          .map(function (id) { return features[id].layer; });
+        if (!items.length) return;
+        var li = document.createElement('li');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'poi-link';
+        btn.innerHTML = '<span class="poi poi--small"><img src="' + esc(cat.icon) + '" alt=""></span>' +
+          '<span class="poi-link__label">' + esc(items.length > 1 ? (cat.plural || cat.label) : cat.label) + '</span>' +
+          (items.length > 1 ? '<span class="poi-link__count">' + items.length + '</span>' : '');
+        btn.addEventListener('click', function () {
+          if (items.length === 1) {
+            var id = Object.keys(features).filter(function (k) { return features[k].layer === items[0]; })[0];
+            showFeature(id);
+          } else {
+            setOverlay(poiDef.id, true);
+            showLayers(items);
+          }
+        });
+        li.appendChild(btn);
+        poiList.appendChild(li);
+      });
+    });
+  }
+
+  var gallery = document.getElementById('gallery');
+  var galleryItems = (cfg.gallery || []).map(function (g) {
+    return { src: 'img/foto/' + g.foto, thumb: 'img/foto/nahled/' + g.foto, caption: g.popis };
+  });
+  galleryItems.forEach(function (item, i) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'gallery__item';
+    btn.setAttribute('aria-label', 'Zobrazit fotografii: ' + item.caption);
+    btn.innerHTML = '<img src="' + esc(item.thumb) + '" alt="' + esc(item.caption) + '" loading="lazy">';
+    btn.addEventListener('click', function () { lightbox.open(galleryItems, i); });
+    gallery.appendChild(btn);
+  });
+
+  // Fotky v popupoch otvárajú lightbox
+  map.getContainer().addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.popup__media') : null;
+    if (!btn) return;
+    var caption = btn.getAttribute('data-caption');
+    var items = btn.getAttribute('data-photos').split('|').map(function (f) {
+      return { src: 'img/foto/' + f, caption: caption };
+    });
+    lightbox.open(items, 0);
+  });
+
+  /* ---------- Záložka Historie: časová os ---------- */
+  var timeline = document.getElementById('timeline');
+  (cfg.timeline || []).forEach(function (item) {
+    var li = document.createElement('li');
+    li.className = 'timeline__item' + (item.budoucnost ? ' timeline__item--future' : '');
+    li.innerHTML = '<span class="timeline__year">' + esc(item.rok) + '</span>' +
+      '<p class="timeline__text">' + esc(item.text) + '</p>';
+    if (item.misto || item.vrstva) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'link-btn';
+      btn.textContent = item.misto ? 'Ukázat na mapě' : 'Zobrazit v mapě';
+      btn.addEventListener('click', function () {
+        if (item.misto) return showFeature(item.misto);
+        setOverlay(item.vrstva, true);
+        if (mobileQuery.matches) togglePanel(false);
+        map.flyToBounds(orthoBounds, { padding: [20, 20], duration: 0.8 });
+        var def = cfg.overlays.filter(function (d) { return d.id === item.vrstva; })[0];
+        if (def) toast('Zapnuta vrstva „' + def.name + '“.');
+      });
+      li.appendChild(btn);
+    }
+    timeline.appendChild(li);
+  });
+
+  /* ---------- Lightbox na fotky ---------- */
+  var lightbox = (function () {
+    var el = document.getElementById('lightbox');
+    var img = el.querySelector('.lightbox__img');
+    var caption = el.querySelector('.lightbox__caption');
+    var prev = el.querySelector('.lightbox__nav--prev');
+    var next = el.querySelector('.lightbox__nav--next');
+    var closeBtn = el.querySelector('.lightbox__close');
+    var items = [];
+    var index = 0;
+    var lastFocus = null;
+
+    function show(i) {
+      index = (i + items.length) % items.length;
+      img.src = items[index].src;
+      img.alt = items[index].caption || '';
+      caption.textContent = items[index].caption +
+        (items.length > 1 ? ' (' + (index + 1) + ' / ' + items.length + ')' : '');
+      prev.hidden = next.hidden = items.length < 2;
+    }
+
+    function close() {
+      el.hidden = true;
+      img.removeAttribute('src');
+      document.removeEventListener('keydown', onKey);
+      if (lastFocus) lastFocus.focus();
+    }
+
+    function onKey(e) {
+      if (e.key === 'Escape') close();
+      if (e.key === 'ArrowLeft' && items.length > 1) show(index - 1);
+      if (e.key === 'ArrowRight' && items.length > 1) show(index + 1);
+    }
+
+    prev.addEventListener('click', function () { show(index - 1); });
+    next.addEventListener('click', function () { show(index + 1); });
+    closeBtn.addEventListener('click', close);
+    el.addEventListener('click', function (e) { if (e.target === el) close(); });
+
+    return {
+      open: function (list, i) {
+        items = list;
+        lastFocus = document.activeElement;
+        el.hidden = false;
+        show(i || 0);
+        document.addEventListener('keydown', onKey);
+        closeBtn.focus();
+      },
+    };
+  })();
+
   /* ---------- Panel: záložky a zbalenie ---------- */
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs__btn'));
   tabs.forEach(function (btn) {
@@ -312,6 +525,7 @@
         b.setAttribute('aria-selected', on ? 'true' : 'false');
         document.getElementById('tab-' + b.getAttribute('data-tab')).hidden = !on;
       });
+      document.querySelector('.panel__body').scrollTop = 0;
       if (appEl.classList.contains('panel-collapsed')) togglePanel(true);
     });
   });
@@ -320,7 +534,7 @@
   panelToggle.addEventListener('click', function () {
     togglePanel(appEl.classList.contains('panel-collapsed'));
   });
-  if (window.matchMedia('(max-width: 760px)').matches) togglePanel(false);
+  if (mobileQuery.matches) togglePanel(false);
 
   function togglePanel(open) {
     appEl.classList.toggle('panel-collapsed', !open);
@@ -344,6 +558,8 @@
       li.textContent = m;
       teamList.appendChild(li);
     });
+  } else {
+    teamList.innerHTML = '<li class="muted">Doplníme</li>';
   }
 
   /* ---------- Pomocné funkcie ---------- */
@@ -378,5 +594,5 @@
       'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
   }
 
-  window.APP = { map: map, overlays: overlays, baseLayers: baseLayers, compare: compare };
+  window.APP = { map: map, overlays: overlays, baseLayers: baseLayers, compare: compare, features: features, loaded: loaded };
 })();

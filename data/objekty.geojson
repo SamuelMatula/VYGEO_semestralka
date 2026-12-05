@@ -1,0 +1,29 @@
+{
+  "type": "FeatureCollection",
+  "name": "objekty",
+  "features": [
+    { "type": "Feature", "id": "kriz",
+      "properties": { "nazev": "Historický kříž", "typ": "kriz",
+        "popis": "Restaurovaný kamenný kříž z roku 1877. V Holickém lese stojí od roku 2014, o dva roky později k němu přibyly tři pamětní lípy.",
+        "foto": ["IMG_8969.jpg", "IMG_8970.jpg"] },
+      "geometry": { "type": "Point", "coordinates": [17.2802183, 49.5690458] } },
+    { "type": "Feature", "id": "pristresek-1",
+      "properties": { "nazev": "Přístřešek", "typ": "pristresek", "popis": "Přístřešek k odpočinku." },
+      "geometry": { "type": "Point", "coordinates": [17.2811011, 49.5665547] } },
+    { "type": "Feature", "id": "pristresek-2",
+      "properties": { "nazev": "Přístřešek", "typ": "pristresek", "popis": "Přístřešek k odpočinku." },
+      "geometry": { "type": "Point", "coordinates": [17.2856328, 49.5669269] } },
+    { "type": "Feature", "id": "pristresek-3",
+      "properties": { "nazev": "Přístřešek", "typ": "pristresek", "popis": "Přístřešek k odpočinku." },
+      "geometry": { "type": "Point", "coordinates": [17.2816697, 49.5690933] } },
+    { "type": "Feature", "id": "pamatny-strom",
+      "properties": { "nazev": "Památný strom", "typ": "pamatny_strom",
+        "popis": "Stromy slavných: v roce 2018 zde byl vysazen Strom Olgy Havlové a také Strom svobody." },
+      "geometry": { "type": "Point", "coordinates": [17.2812153, 49.5676906] } },
+    { "type": "Feature", "id": "hriste",
+      "properties": { "nazev": "Dětské hřiště Stromověže", "typ": "detske_hriste",
+        "popis": "Moderní dětské hřiště, které si rodiny s dětmi užívají od roku 2023.",
+        "foto": ["IMG_8962.jpg", "IMG_8963.jpg"] },
+      "geometry": { "type": "Point", "coordinates": [17.2811544, 49.5667128] } }
+  ]
+}

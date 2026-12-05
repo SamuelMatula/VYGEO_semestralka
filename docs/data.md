@@ -18,10 +18,10 @@ Voliteľne aj **DSM/DMR** (GeoTIFF), ak chceme tieňovaný reliéf alebo výško
 
 | Atribút | Význam | Príklad |
 |---|---|---|
-| `nazov` | názov objektu | „Hlavná brána“ |
-| `typ` | kategória (pre ikonu, farbu a filter) | „vstup“, „vyhliadka“ |
+| `nazev` | názov objektu (web je česky, preto české názvy atribútov) | „Historický kříž“ |
+| `typ` | kategória (pre ikonu, farbu a filter) | `kriz`, `pristresek` |
 | `popis` | 1–3 vety do popupu | – |
-| `foto` | názov súboru fotky (voliteľné) | `brana_01.jpg` |
+| `foto` | názov súboru fotky alebo zoznam (voliteľné) | `["IMG_8969.jpg"]` |
 | `datum` | dátum zberu (voliteľné) | `2026-11-20` |
 
 - K vrstvám pripíšte, ako sa majú volať v legende a čo znamenajú.
