@@ -4,111 +4,120 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Holický les – mapová aplikace</title>
-  <meta name="description" content="Holický les v Olomouci: rekreační les na mapě s vlastním ortofotem z dronu, historií a fotografiemi. Semestrální projekt předmětu Vývoj geoaplikací, KGI UP Olomouc.">
-  <meta name="theme-color" content="#165d1b">
+  <meta name="description" content="Holický les v Olomouci na mapě: vlastní ortofoto z dronu, místa v lese, cyklostezky, historie a fotografie. Semestrální projekt předmětu Vývoj geoaplikací, KGI UP Olomouc.">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="img/ikony/pamatny_strom.svg" type="image/svg+xml">
+  <link rel="preload" href="lib/inter/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="lib/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="app">
-    <aside class="panel" id="panel" aria-label="Informační panel">
-      <header class="panel__header">
-        <p class="panel__eyebrow" id="app-eyebrow"></p>
-        <h1 class="panel__title" id="app-title"></h1>
-        <p class="panel__subtitle" id="app-subtitle"></p>
+  <div class="app" id="app">
+    <main class="map" id="map" aria-label="Mapa Holického lesa"></main>
+
+    <aside class="panel" id="panel" aria-labelledby="app-title">
+      <div class="panel__grip" id="panel-grip" role="button" tabindex="0" aria-label="Rozbalit panel" aria-controls="panel"><span></span></div>
+
+      <header class="panel__head" id="panel-head">
+        <div>
+          <p class="eyebrow" id="app-meta"></p>
+          <h1 class="title" id="app-title"></h1>
+        </div>
+        <button type="button" class="icon-btn panel__collapse" id="panel-collapse" aria-label="Skrýt panel" title="Skrýt panel">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>
       </header>
 
-      <nav class="tabs" role="tablist" aria-label="Obsah panelu">
-        <button type="button" class="tabs__btn is-active" data-tab="misto" role="tab" aria-selected="true">O místě</button>
-        <button type="button" class="tabs__btn" data-tab="historie" role="tab" aria-selected="false">Historie</button>
-        <button type="button" class="tabs__btn" data-tab="vrstvy" role="tab" aria-selected="false">Vrstvy</button>
-        <button type="button" class="tabs__btn" data-tab="projekt" role="tab" aria-selected="false">O projektu</button>
-      </nav>
-
-      <div class="panel__body">
-        <!-- O místě: texty skupiny (Holický les.docx), opravené len preklepy a interpunkcia -->
-        <section class="tab" id="tab-misto" role="tabpanel">
-          <p class="lead">Hledáte prostor, kde se dá dýchat, sportovat a bavit? Jste na správném místě!</p>
-          <p>Vítejte v Holickém lese – nové rekreační zóně, která toho nabízí mnohem víc, než se na první pohled zdá. Tato zelená oáza na jihu Olomouce, rozkládající se mezi městskými částmi Holice, Nové Sady a Nový Svět, je ideálním cílem pro celé rodiny, maminky s dětmi, sportovce, mládež i seniory.</p>
-
-          <dl class="stats">
-            <div class="stats__item"><dt>Plocha lesa</dt><dd>33&nbsp;ha</dd></div>
-            <div class="stats__item"><dt>Vysazených stromů</dt><dd>72&nbsp;000</dd></div>
-            <div class="stats__item stats__item--bike"><dt>Cyklostezek</dt><dd>2&nbsp;152&nbsp;m</dd></div>
-            <div class="stats__item"><dt>Lavičky a odpočívadla</dt><dd>7&nbsp;+&nbsp;2</dd></div>
-          </dl>
-
-          <h2 class="section-title">Co tu najdete</h2>
-          <ul class="poi-list" id="poi-list"></ul>
-
-          <h2 class="content-title">Jak to celé začalo</h2>
-          <p>Příběh Holického lesa se začal psát díky nadšení místních obyvatel. V roce 2008 vznikla petice za vybudování rekreačního lesa a o rok později bylo založeno občanské sdružení (dnešní Spolek pro Holický les). Díky těmto krokům a úspěšné žádosti o evropskou dotaci se v roce 2013 podařilo na ploše 33&nbsp;hektarů vysadit neuvěřitelných 72&nbsp;000 mladých listnatých stromů. Dnes zde zapouští kořeny duby, lípy, habry, javory, olše a jilmy.</p>
-
-          <h2 class="content-title">Za sportem i zábavou</h2>
-          <p>Zásadní zlom pro rozvoj lesa nastal v roce 2018, kdy byla slavnostně otevřena cyklostezka o délce 1&nbsp;626&nbsp;metrů, která bezpečně propojila Holici s Novým Světem. O čtyři roky později (2022) se síť stezek rozrostla o dalších 526&nbsp;metrů. Rodiny s dětmi si od roku 2023 užívají moderní dětské hřiště Stromověže. A když si potřebujete odpočinout, od roku 2021 tu na vás čeká sedm laviček a dvě cykloodpočívadla.</p>
-
-          <h2 class="content-title">Věděli jste, že…?</h2>
-          <ul class="facts">
-            <li>…zde stojí kus historie? Při procházce narazíte na restaurovaný kamenný kříž z roku 1877, který zde byl umístěn v roce 2014. O dva roky později k němu přibyly tři pamětní lípy.</li>
-            <li>…tu rostou stromy slavných? V roce 2018 zde byl vysazen Strom Olgy Havlové a také Strom svobody.</li>
-            <li>…Holický les leží v jednom z nejníže položených míst Olomouce blízko řeky Moravy? Během ničivých povodní v roce 2024 se jednalo o jedno z mála míst ve městě, které bylo částečně zatopeno.</li>
-          </ul>
-
-          <h2 class="content-title">Co se v Holickém lese chystá?</h2>
-          <p>Potenciál Holického lesa je obrovský a rozhodně není uzavřenou kapitolou. Do budoucna se počítá s vybudováním moderního workoutového hřiště, in-line okruhů a s pokračováním navazujících cyklostezek. Možností rozvoje je celá řada a postupně se pracuje na jejich realizaci.</p>
-
-          <p class="closing">V Holickém lese je krásně celý rok. Přijďte si užít den venku, ať už pěšky, na kole, nebo jen tak. Věříme, že zde najdete přesně to, co hledáte.</p>
-
-          <h2 class="section-title">Fotogalerie</h2>
-          <div class="gallery" id="gallery"></div>
+      <div class="panel__scroll" id="panel-scroll">
+        <section class="section" aria-labelledby="h-mapa">
+          <h2 class="section__title" id="h-mapa">Na mapě</h2>
+          <div class="legend" id="legend"></div>
         </section>
 
-        <section class="tab" id="tab-historie" role="tabpanel" hidden>
-          <h2 class="section-title">Od petice k lesu</h2>
-          <ol class="timeline" id="timeline"></ol>
+        <!-- Zbalené sekcie: obsah sa ukáže po kliknutí na nadpis -->
+        <section class="section fold">
+          <h2 class="section__title">
+            <button type="button" class="fold__btn" aria-expanded="false" aria-controls="fold-historie">
+              Historie<span class="fold__chev" aria-hidden="true"></span>
+            </button>
+          </h2>
+          <div class="fold__body" id="fold-historie" inert>
+            <div class="fold__inner">
+              <ol class="timeline" id="timeline"></ol>
+            </div>
+          </div>
         </section>
 
-        <section class="tab" id="tab-vrstvy" role="tabpanel" hidden>
-          <h2 class="section-title">Podkladová mapa</h2>
-          <div class="layer-list" id="base-layers"></div>
-          <h2 class="section-title">Vrstvy</h2>
-          <div class="layer-list" id="overlay-layers"></div>
-          <p class="hint">Tlačítkem <strong>Porovnat</strong> v mapě zobrazíte posuvník mezi naším ortofotem z dronu a ortofotem ČÚZK.</p>
+        <section class="section fold">
+          <h2 class="section__title">
+            <button type="button" class="fold__btn" aria-expanded="false" aria-controls="fold-foto">
+              Fotky<span class="fold__chev" aria-hidden="true"></span>
+            </button>
+          </h2>
+          <div class="fold__body" id="fold-foto" inert>
+            <div class="fold__inner">
+              <div class="gallery" id="gallery"></div>
+            </div>
+          </div>
         </section>
 
-        <section class="tab" id="tab-projekt" role="tabpanel" hidden>
-          <h2 class="section-title">O projektu</h2>
-          <p>Mapová aplikace o Holickém lese vznikla jako semestrální projekt předmětu Vývoj geoaplikací na Katedře geoinformatiky Univerzity Palackého v Olomouci. Spojuje vlastní ortofoto z dronu, vlastní sběr dat v terénu a otevřená data.</p>
-          <h2 class="section-title">Autoři</h2>
-          <ul class="plain-list" id="team"></ul>
-          <h2 class="section-title">Zdroje dat</h2>
-          <ul class="plain-list" id="sources"></ul>
-        </section>
+        <footer class="section fold">
+          <h2 class="section__title">
+            <button type="button" class="fold__btn" aria-expanded="false" aria-controls="fold-autori">
+              Autoři<span class="fold__chev" aria-hidden="true"></span>
+            </button>
+          </h2>
+          <div class="fold__body" id="fold-autori" inert>
+            <div class="fold__inner">
+              <ul class="team" id="team"></ul>
+              <p class="small muted" id="project"></p>
+              <details class="sources">
+                <summary>Zdroje dat</summary>
+                <ul id="sources"></ul>
+              </details>
+            </div>
+          </div>
+        </footer>
       </div>
     </aside>
 
-    <button type="button" class="panel-toggle" id="panel-toggle" aria-controls="panel" aria-expanded="true" title="Skrýt panel">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    <button type="button" class="panel-open" id="panel-open" aria-controls="panel" hidden>
+      <span id="panel-open-title"></span>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
     </button>
 
-    <main class="map" id="map" aria-label="Mapa"></main>
+    <div class="switcher" id="switcher" role="radiogroup" aria-label="Podkladová mapa">
+      <span class="switcher__thumb" aria-hidden="true"></span>
+      <button type="button" role="radio" aria-checked="false" data-mode="ortofoto">Ortofoto</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="mapa">Mapa</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="porovnat">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v18"/><path d="m7 9-3 3 3 3M17 9l3 3-3 3"/></svg>
+        Porovnat
+      </button>
+    </div>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </div>
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Fotografie" hidden>
-    <button type="button" class="lightbox__close" aria-label="Zavřít">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    <button type="button" class="lightbox__close icon-btn" aria-label="Zavřít">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
-    <button type="button" class="lightbox__nav lightbox__nav--prev" aria-label="Předchozí fotografie">
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    <button type="button" class="lightbox__nav lightbox__nav--prev icon-btn" aria-label="Předchozí fotografie">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
     </button>
     <figure class="lightbox__figure">
       <img class="lightbox__img" alt="">
-      <figcaption class="lightbox__caption"></figcaption>
+      <figcaption class="lightbox__caption">
+        <span class="lightbox__text"></span>
+        <button type="button" class="lightbox__map">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>
+          Ukázat na mapě
+        </button>
+      </figcaption>
     </figure>
-    <button type="button" class="lightbox__nav lightbox__nav--next" aria-label="Další fotografie">
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    <button type="button" class="lightbox__nav lightbox__nav--next icon-btn" aria-label="Další fotografie">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
     </button>
   </div>
 
