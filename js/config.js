@@ -11,12 +11,15 @@ window.APP_CONFIG = {
     orthoBounds: [[49.56565, 17.27933], [49.57072, 17.28944]],
     // Výrez po načítaní = celý Holický les (data/les.geojson)
     viewBounds: [[49.56549, 17.27917], [49.57115, 17.28962]],
-    // Úvodné priblíženie nad les začína na najmenšom povolenom zoome
+    // Oddialiť sa dá najviac o `zoomOut` úrovne od pohľadu na celý les, nikdy pod `minZoom`.
+    // Úvodné priblíženie nad les začína na najmenšom povolenom zoome.
     minZoom: 14,
+    zoomOut: 2,
     maxZoom: 22,
-    // Obrys lesa, ktorý musí ostať na obrazovke, a o koľko px od jej okraja (les sa nedá stratiť z dohľadu)
+    // Obrys lesa, ktorý nesmie zmiznúť z obrazovky: les musí zasahovať do voľnej časti mapy
+    // aspoň o `keepVisible` (podiel kratšej strany voľnej časti)
     forest: 'data/les.geojson',
-    keepVisible: 80,
+    keepVisible: 0.2,
   },
 
   // Podkladové mapy. Esri World Imagery je v Česku ortofoto ČÚZK (snímek 27. 4. 2024).

@@ -97,8 +97,26 @@
   }
 
   /* ---------- Les musí ostať na dohľad ----------
-     Mapa sa dá posunúť len tak, aby z lesa ostalo vo voľnej časti obrazovky aspoň `keepVisible` px.
-     Hranice posunu závisia od zoomu, preto sa prepočítajú po každej zmene zoomu a veľkosti. */
+     1. Oddialiť sa dá najviac o `zoomOut` úrovne od pohľadu na celý les (na veľkej obrazovke by sa
+        inak les pri najmenšom zoome stratil), nikdy pod `minZoom`.
+     2. Mapa sa dá posunúť len tak, aby les zasahoval do voľnej časti obrazovky aspoň o `keepVisible`
+        (podiel kratšej strany). Hranice posunu závisia od zoomu, prepočítajú sa po zmene zoomu a veľkosti. */
+  function updateMinZoom() {
+    var r = visibleRect();
+    var w = Math.max(80, r.right - r.left - 40);
+    var h = Math.max(80, r.bottom - r.top - 40);
+    var nw = map.project(viewBounds.getNorthWest(), 16);
+    var se = map.project(viewBounds.getSouthEast(), 16);
+    var fit = 16 + Math.log(Math.min(w / (se.x - nw.x), h / (se.y - nw.y))) / Math.LN2;
+    var min = Math.max(cfg.map.minZoom, Math.floor((fit - (cfg.map.zoomOut || 2)) * 2) / 2);
+    if (min !== map.getMinZoom()) map.setMinZoom(min);
+  }
+
+  function keepPx() {
+    var r = visibleRect();
+    return Math.max(40, Math.min(r.right - r.left, r.bottom - r.top) * (cfg.map.keepVisible || 0.2));
+  }
+
   var forestBounds = viewBounds;
   function updateMaxBounds() {
     var z = map.getZoom();
@@ -107,7 +125,7 @@
     var r = visibleRect();
     var nw = map.project(forestBounds.getNorthWest(), z);
     var se = map.project(forestBounds.getSouthEast(), z);
-    var keep = cfg.map.keepVisible || 80;
+    var keep = keepPx();
     var mx = Math.min(keep, (se.x - nw.x) / 2);
     var my = Math.min(keep, (se.y - nw.y) / 2);
     var p0 = L.point(nw.x - r.right + mx, nw.y - r.bottom + my);
@@ -116,9 +134,9 @@
   }
   map.on('zoomend', updateMaxBounds);
 
-  /* Pri veľkom priblížení obdĺžnik lesa nestačí (v jeho rohoch les nie je), preto sa po každom
-     pohybe kontroluje aj samotný obrys: ak nezasahuje aspoň `keepVisible` px do voľnej časti
-     obrazovky, mapa sa posunie o najkratší kus späť k lesu. */
+  /* Obdĺžnik lesa nestačí (v jeho rohoch les nie je), preto sa po každom pohybe kontroluje aj
+     samotný obrys: ak nezasahuje dosť hlboko do voľnej časti obrazovky, mapa sa posunie
+     o najkratší kus späť k lesu. */
   var forestRing = null;
   fetchJson(cfg.map.forest).then(function (data) {
     forestRing = data.features[0].geometry.coordinates[0].map(function (c) { return L.latLng(c[1], c[0]); });
@@ -129,10 +147,8 @@
     // Počas animácie (prelet, posun späť do hraníc) sa kontroluje až na jej konci
     if (!forestRing || map._animatingZoom || (map._panAnim && map._panAnim._inProgress)) return;
     var r = visibleRect();
-    var keep = cfg.map.keepVisible || 80;
-    var kx = Math.min(keep, (r.right - r.left) / 3);
-    var ky = Math.min(keep, (r.bottom - r.top) / 3);
-    var inner = L.bounds([r.left + kx, r.top + ky], [r.right - kx, r.bottom - ky]);
+    var k = keepPx();
+    var inner = L.bounds([r.left + k, r.top + k], [r.right - k, r.bottom - k]);
     var pts = forestRing.map(function (ll) { return map.latLngToContainerPoint(ll); });
     var i, a, b;
     for (i = 0; i < pts.length - 1; i++) {
@@ -910,6 +926,7 @@
       map.invalidateSize();
       compare.update();
       updatePopupPadding();
+      updateMinZoom();
       updateMaxBounds();
       keepForestInView();
     }, 460);
@@ -929,7 +946,10 @@
     moveThumb();
     updatePopupPadding();
   });
-  map.on('resize', updateMaxBounds);
+  map.on('resize', function () {
+    updateMinZoom();
+    updateMaxBounds();
+  });
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(function () { measurePeek(); moveThumb(); });
   }
@@ -949,6 +969,7 @@
 
   measurePeek();
   updatePopupPadding();
+  updateMinZoom();
   setMode('ortofoto');
 
   if (reduceMotion) {
@@ -956,7 +977,7 @@
     updateMaxBounds();
     revealData();
   } else {
-    map.setView(viewBounds.getCenter(), cfg.map.minZoom, { animate: false });
+    map.setView(viewBounds.getCenter(), map.getMinZoom(), { animate: false });
     updateMaxBounds();
     var started = false;
     var go = function () {
