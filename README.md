@@ -6,14 +6,14 @@ Holický les je rekreační les na jihu Olomouce mezi Holicemi, Novými Sady a N
 
 ## Co aplikace umí
 
-- vlastní ortofoto z dronu (dlaždice z Agisoft Metashape dorovnané na ortofoto ČÚZK, zoom 14–21),
-- podkladové mapy z cizích služeb: Základní mapa ČR a Ortofoto ČR (ČÚZK), OpenStreetMap,
-- posuvník pro porovnání našeho ortofota s ortofotem ČÚZK,
-- objekty v lese z vlastního sběru (kříž, přístřešky, památný strom, dětské hřiště) s vlastními značkami a fotkami v popupech,
-- stávající cyklostezky (vektorizace z našeho ortofota), plánovaná cyklostezka a in-line okruh a hranice lesa (podle mapy na informační tabuli v lese),
-- cizí tematická data: předpokládaný rozliv dvacetileté povodně (Q20) podle Statutárního města Olomouce,
-- texty o místě, časová osa s odkazy do mapy, fotogalerie,
-- poloha uživatele a verze pro mobil.
+- jedna stránka: mapa přes celou obrazovku a plovoucí panel (na mobilu vysouvací list),
+- podkladové mapy Ortofoto (Esri World Imagery, v Česku snímek ČÚZK z 27. 4. 2024) a Mapa (OpenStreetMap),
+- režim **Porovnat**: posuvník mezi ortofotem Esri a naším ortofotem z dronu (8. 11. 2026),
+- body z vlastního sběru ve dvou skupinách značek: pamětihodnosti (kříž, památný strom) a vybavení (přístřešky, hřiště), popup s jednou fotkou,
+- stávající cyklostezka (vektorizace z našeho ortofota), plánovaná cyklostezka a in-line okruh a hranice lesa,
+- cizí tematická data: modelový rozliv dvacetileté vody Q20 (Statutární město Olomouc, 10/2023),
+- časová osa s odkazy do mapy, fotky (jedna na místo), autoři a zdroje,
+- animace: úvodní přelet nad les, přelet na bod s popupem, zvýraznění značek z legendy, plynulé zapínání vrstev.
 
 ## Technologie
 
@@ -24,12 +24,13 @@ Holický les je rekreační les na jihu Olomouce mezi Holicemi, Novými Sady a N
 ## Struktura
 
 ```
-index.html          stránka aplikace a texty o místě
+index.html          kostra stránky
 css/style.css       vzhled (barvy podle návrhu značek v proměnných na začátku souboru)
-js/config.js        nastavení: podkladové mapy, vrstvy, časová osa, galerie, zdroje dat
+js/config.js        nastavení a texty: podkladové mapy, body, vrstvy, časová osa, fotky, autoři, zdroje
 js/app.js           logika mapy a ovládání
 lib/leaflet/        knihovna Leaflet 1.9.4
-tiles/ortofoto/     dlaždice vlastního ortofota {z}/{x}/{y}.webp
+lib/inter/          písmo Inter (SIL Open Font License)
+tiles/ortofoto/     dlaždice vlastního ortofota {z}/{x}/{y}.webp, index.json = seznam existujících dlaždic
 data/               vrstvy GeoJSON (EPSG:4326)
 img/ikony/          značky objektů (SVG podle návrhu skupiny)
 img/foto/           fotky pro web (1600 px) a náhledy (nahled/, 480 px)
@@ -55,16 +56,22 @@ a otevřete <http://localhost:8000>.
 | `cyklostezka.geojson` | stávající cyklostezky (`usek`, `delka_m`) | vektorizace z našeho ortofota, konce napojené podle ortofota ČÚZK |
 | `cyklostezka_plan.geojson` | plánovaná cyklostezka a in-line okruh (`delka_m`) | mapa na informační tabuli v lese (foto IMG_8966) přenesená na ortofoto, orientační |
 | `les.geojson` | hranice Holického lesa (`plocha_ha`) | mapa na tabuli, vedená po silnicích, polní cestě a železnici na ortofotu |
-| `rozliv_q20.geojson` | rozliv dvacetileté povodně | Statutární město Olomouc |
+| `rozliv_q20.geojson` | modelový rozliv dvacetileté vody (Q20), 10/2023 | Statutární město Olomouc |
 
 ### Poznámka k ortofotu
 
-Ortomozaika z Agisoftu byla na okrajích posunutá oproti skutečnosti až o 30–50 m (střed seděl). GPS body skupiny přitom s ortofotem ČÚZK souhlasí na 2–3 m. Dlaždice proto byly dorovnány na ortofoto ČÚZK přes 81 vlícovacích bodů (transformace thin plate spline, jako georeferencer v QGIS), zbytková chyba je kolem 1 m. Pokud skupina ortofoto znovu zpracuje v Agisoftu s vlícovacími body (GCP), stačí vyměnit složku `tiles/ortofoto/`.
+Ortomozaika z Agisoftu byla na okrajích posunutá oproti skutečnosti až o 30–50 m (střed seděl). GPS body skupiny přitom s ortofotem ČÚZK souhlasí na 2–3 m. Dlaždice proto byly dorovnány na ortofoto ČÚZK přes 81 vlícovacích bodů (transformace thin plate spline, jako georeferencer v QGIS), zbytková chyba je kolem 1 m. Pokud skupina ortofoto znovu zpracuje v Agisoftu s vlícovacími body (GCP), stačí vyměnit složku `tiles/ortofoto/` a spustit `python tools/tile_index.py` (seznam dlaždic, aby se nepožadovaly neexistující).
 
 ## Zdroje dat
 
-- Ortofoto z dronu – vlastní snímkování, zpracováno v Agisoft Metashape, dorovnáno na Ortofoto ČR
-- Objekty v lese a fotografie – vlastní sběr v terénu
-- Základní mapa ČR, Ortofoto ČR – © [ČÚZK](https://cuzk.gov.cz/)
-- OpenStreetMap – © [přispěvatelé OpenStreetMap](https://www.openstreetmap.org/copyright)
-- Rozliv dvacetileté povodně (Q20) – Statutární město Olomouc, [mapa rozlivů](https://smol.maps.arcgis.com/apps/instant/basic/index.html?appid=c069ed8c618f4ccaaf33d4e1fc457aca); v aplikaci výřez okolí lesa se zjednodušenou geometrií (`data/rozliv_q20.geojson`)
+- Ortofoto z dronu – vlastní snímkování 8. 11. 2026, zpracováno v Agisoft Metashape, dorovnáno na Ortofoto ČR
+- Body, fotografie, cyklostezky a hranice lesa – vlastní sběr v terénu a vektorizace z ortofota
+- Plánovaná cyklostezka a in-line okruh – mapa na informační tabuli v lese (orientačně)
+- Ortofoto (podklad) – [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9), Powered by Esri; zdroj: Esri, Vantor, Earthstar Geographics, ČÚZK, GIS User Community
+- Mapa (podklad) – © [přispěvatelé OpenStreetMap](https://www.openstreetmap.org/copyright)
+- Rozliv dvacetileté vody (Q20) – Statutární město Olomouc, [mapa předpokládaných rozlivů](https://smol.maps.arcgis.com/apps/instant/basic/index.html?appid=c069ed8c618f4ccaaf33d4e1fc457aca) podle hydrotechnických výpočtů pro III. etapu protipovodňových opatření (10/2023); v aplikaci výřez okolí lesa se zjednodušenou geometrií (`data/rozliv_q20.geojson`). Jde o model, ne o skutečný rozsah povodně v roce 2024.
+- Písmo Inter – © The Inter Project Authors, SIL Open Font License 1.1
+
+## Autoři
+
+Valeriia Dermenzhi, Martina Prokešová, Josef Racek, Samuel Matula

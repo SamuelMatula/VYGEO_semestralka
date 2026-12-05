@@ -5,7 +5,7 @@
     { "type": "Feature", "id": "kriz",
       "properties": { "nazev": "Historický kříž", "typ": "kriz",
         "popis": "Restaurovaný kamenný kříž z roku 1877. V Holickém lese stojí od roku 2014, o dva roky později k němu přibyly tři pamětní lípy.",
-        "foto": ["IMG_8969.jpg", "IMG_8970.jpg"] },
+        "foto": "IMG_8969.jpg" },
       "geometry": { "type": "Point", "coordinates": [17.2802183, 49.5690458] } },
     { "type": "Feature", "id": "pristresek-1",
       "properties": { "nazev": "Přístřešek", "typ": "pristresek", "popis": "Přístřešek k odpočinku." },
@@ -23,7 +23,7 @@
     { "type": "Feature", "id": "hriste",
       "properties": { "nazev": "Dětské hřiště Stromověže", "typ": "detske_hriste",
         "popis": "Moderní dětské hřiště, které si rodiny s dětmi užívají od roku 2023.",
-        "foto": ["IMG_8962.jpg", "IMG_8963.jpg"] },
+        "foto": "IMG_8962.jpg" },
       "geometry": { "type": "Point", "coordinates": [17.2811544, 49.5667128] } }
   ]
 }

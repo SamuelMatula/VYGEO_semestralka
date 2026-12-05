@@ -1,495 +1,696 @@
-/* Mapová aplikácia – logika. Nastavenia sú v js/config.js. */
+/* Holický les – logika mapovej aplikácie. Nastavenia sú v js/config.js. */
 (function () {
   'use strict';
 
   var cfg = window.APP_CONFIG;
+  var app = document.getElementById('app');
+  var panel = document.getElementById('panel');
+  var panelScroll = document.getElementById('panel-scroll');
+  var switcher = document.getElementById('switcher');
+  var mqMobile = window.matchMedia('(max-width: 760px)');
+  var canHover = window.matchMedia('(hover: hover)').matches;
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var EMPTY_TILE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+  document.documentElement.classList.add('js');
+
+  var viewBounds = L.latLngBounds(cfg.map.viewBounds);
   var orthoBounds = L.latLngBounds(cfg.map.orthoBounds);
-  var viewBounds = L.latLngBounds(cfg.map.viewBounds || cfg.map.orthoBounds);
-  var appEl = document.querySelector('.app');
-  var mobileQuery = window.matchMedia('(max-width: 760px)');
 
   /* ---------- Texty z konfigurácie ---------- */
   document.title = cfg.title + ' – mapová aplikace';
-  setText('app-eyebrow', cfg.eyebrow);
+  setText('app-meta', cfg.meta);
   setText('app-title', cfg.title);
-  setText('app-subtitle', cfg.subtitle);
+  setText('panel-open-title', cfg.title);
+  setText('project', cfg.project);
 
   /* ---------- Mapa ---------- */
   var map = L.map('map', {
+    zoomControl: false,
+    attributionControl: false,
     minZoom: cfg.map.minZoom,
     maxZoom: cfg.map.maxZoom,
-    zoomControl: false,
+    zoomSnap: 0.5,
   });
-  map.fitBounds(viewBounds, { padding: [20, 20] });
-  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  L.control.attribution({
+    position: 'bottomright',
+    prefix: '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>',
+  }).addTo(map);
+  L.control.scale({ position: 'bottomright', imperial: false, maxWidth: 90 }).addTo(map);
   L.control.zoom({ position: 'topright', zoomInTitle: 'Přiblížit', zoomOutTitle: 'Oddálit' }).addTo(map);
-  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
 
-  // Vlastné ortofoto má samostatný pane, aby sa dalo orezať pri porovnaní
-  map.createPane('orthoPane');
-  map.getPane('orthoPane').style.zIndex = 250;
-
-  /* ---------- Podkladové mapy ---------- */
-  var baseLayers = {};
-  var activeBaseId = null;
-  cfg.baseLayers.forEach(function (def) {
-    baseLayers[def.id] = L.tileLayer(def.url, L.extend({ maxZoom: cfg.map.maxZoom }, def.options));
+  var ToolBar = L.Control.extend({
+    options: { position: 'topright' },
+    onAdd: function () {
+      var bar = L.DomUtil.create('div', 'leaflet-bar tool-bar');
+      [['home', 'Celý les', goHome], ['locate', 'Moje poloha', locate]].forEach(function (b) {
+        var btn = L.DomUtil.create('button', 'tool-bar__btn', bar);
+        btn.type = 'button';
+        btn.title = b[1];
+        btn.setAttribute('aria-label', b[1]);
+        btn.innerHTML = icon(b[0]);
+        L.DomEvent.on(btn, 'click', b[2]);
+      });
+      L.DomEvent.disableClickPropagation(bar);
+      return bar;
+    },
   });
+  new ToolBar().addTo(map);
+
+  // Body sa pri malom priblížení skrývajú (prekrývali by sa)
+  map.on('zoomend', function () {
+    map.getContainer().classList.toggle('zoom-low', map.getZoom() < 14);
+  });
+
+  /* ---------- Viditeľná časť mapy (bez panelu a ovládacích prvkov) ---------- */
+  function visibleRect() {
+    var size = map.getSize();
+    var r = { left: 0, top: 0, right: size.x - 60, bottom: size.y };
+    r.top = switcher.offsetTop + switcher.offsetHeight + 8;
+    if (mqMobile.matches) {
+      r.right = size.x;
+      r.bottom = size.y - peekHeight();
+    } else if (!app.classList.contains('is-collapsed')) {
+      r.left = panel.offsetLeft + panel.offsetWidth;
+    }
+    return r;
+  }
+
+  function viewPadding(extra) {
+    var r = visibleRect();
+    var s = map.getSize();
+    var e = extra == null ? 20 : extra;
+    return {
+      paddingTopLeft: [r.left + e, r.top + e],
+      paddingBottomRight: [s.x - r.right + e, s.y - r.bottom + e],
+    };
+  }
+
+  function updatePopupPadding() {
+    var r = visibleRect();
+    var s = map.getSize();
+    L.Popup.prototype.options.autoPanPaddingTopLeft = L.point(r.left + 12, r.top + 4);
+    L.Popup.prototype.options.autoPanPaddingBottomRight = L.point(s.x - r.right + 12, s.y - r.bottom + 12);
+  }
+
+  /* ---------- Podkladové mapy a režimy (Ortofoto / Mapa / Porovnat) ---------- */
+  var bases = {};
+  Object.keys(cfg.baseLayers).forEach(function (id) {
+    var def = cfg.baseLayers[id];
+    bases[id] = L.tileLayer(def.url, L.extend({ maxZoom: cfg.map.maxZoom }, def.options));
+  });
+  var activeBase = null;
+  var mode = null;
 
   function setBase(id) {
-    if (id === activeBaseId) return;
-    if (activeBaseId) map.removeLayer(baseLayers[activeBaseId]);
-    baseLayers[id].addTo(map);
-    activeBaseId = id;
-    var input = document.querySelector('input[name="base"][value="' + id + '"]');
-    if (input) input.checked = true;
+    if (activeBase === id) return;
+    var prev = activeBase ? bases[activeBase] : null;
+    var next = bases[id];
+    next.addTo(map);
+    activeBase = id;
+    if (prev) {
+      // nové dlaždice sa prelínajú cez staré, staré zmiznú po načítaní
+      var done = function () { if (activeBase !== id || !map.hasLayer(prev)) return; map.removeLayer(prev); };
+      next.once('load', done);
+      setTimeout(done, 1500);
+    }
   }
 
-  /* ---------- Tematické vrstvy ---------- */
-  var overlays = {};
-  var loaded = {};    // id vrstvy -> Promise s načítanými dátami
-  var features = {};  // id prvku -> { layer, overlay } pre odkazy z textu a časovej osi
+  function setMode(m) {
+    if (mode === m) return;
+    mode = m;
+    setBase(m === 'mapa' ? 'mapa' : 'ortofoto');
+    if (m === 'porovnat') compare.enable(); else compare.disable();
+    Array.prototype.forEach.call(switcher.querySelectorAll('[data-mode]'), function (b) {
+      b.setAttribute('aria-checked', b.getAttribute('data-mode') === m ? 'true' : 'false');
+    });
+    moveThumb();
+  }
 
-  cfg.overlays.forEach(function (def) {
-    overlays[def.id] = createOverlay(def);
+  function moveThumb() {
+    var active = switcher.querySelector('[aria-checked="true"]');
+    var thumb = switcher.querySelector('.switcher__thumb');
+    if (!active) return;
+    thumb.style.width = active.offsetWidth + 'px';
+    thumb.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+  }
+
+  switcher.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-mode]');
+    if (btn) setMode(btn.getAttribute('data-mode'));
+  });
+  switcher.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var btns = Array.prototype.slice.call(switcher.querySelectorAll('[data-mode]'));
+    var i = btns.indexOf(switcher.querySelector('[aria-checked="true"]'));
+    var n = btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length];
+    setMode(n.getAttribute('data-mode'));
+    n.focus();
+    e.preventDefault();
   });
 
-  function createOverlay(def) {
-    if (def.type === 'tiles') {
-      return L.tileLayer(def.url, L.extend({
-        pane: 'orthoPane',
-        maxZoom: cfg.map.maxZoom,
-        bounds: orthoBounds,
-      }, def.options));
-    }
-    if (def.type === 'geojson') {
-      // Pole štýlov = viac čiar cez seba (napr. fialová cyklostezka so žltým stredom)
-      var styles = Array.isArray(def.style) ? def.style : [def.style || {}];
-      var group = L.featureGroup([], { attribution: def.attribution });
-      // Vlastný pane = pevné poradie kreslenia (zIndex), nezávisle od poradia zapínania
-      var pane = 'overlayPane';
-      if (def.zIndex) {
-        pane = 'pane-' + def.id;
-        if (!map.getPane(pane)) map.createPane(pane).style.zIndex = def.zIndex;
-      }
-      var parts = styles.map(function (style, i) {
-        var top = i === styles.length - 1;
-        return L.geoJSON(null, {
-          pane: pane,
-          style: function () { return style; },
-          interactive: top,
-          filter: function (f) { return top || f.geometry.type !== 'Point'; },
-          pointToLayer: function (feature, latlng) { return pointLayer(def, feature, latlng); },
-          onEachFeature: top ? function (feature, lyr) { bindFeature(def, feature, lyr); } : undefined,
-        }).addTo(group);
-      });
-      loaded[def.id] = fetch(def.url)
-        .then(function (r) {
-          if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
-          return r.json();
-        })
-        .then(function (data) {
-          parts.forEach(function (p) { p.addData(data); });
-          return data;
-        })
-        .catch(function (err) {
-          console.error('Vrstvu se nepodařilo načíst:', def.url, err);
-          toast('Vrstvu „' + def.name + '“ se nepodařilo načíst.');
-          return null;
-        });
-      return group;
-    }
-    throw new Error('Neznámý typ vrstvy: ' + def.type);
-  }
+  /* ---------- Línie a plochy ---------- */
+  var overlays = {};
+  var overlayDefs = {};
+  var overlayLoaded = [];
+  var fadeTimers = {};
 
-  function pointLayer(def, feature, latlng) {
-    var p = feature.properties || {};
-    var cat = def.categories && def.categories[p.typ];
-    if (cat) {
-      return L.marker(latlng, {
-        icon: L.divIcon({
-          className: 'poi-marker',
-          html: '<span class="poi"><img src="' + esc(cat.icon) + '" alt=""></span>',
-          iconSize: [34, 34],
-          iconAnchor: [17, 17],
-          popupAnchor: [0, -16],
-        }),
-        title: p.nazev || cat.label,
-        zIndexOffset: cat.z || 0,
-        riseOnHover: true,
-      });
-    }
-    return L.circleMarker(latlng, L.extend({ radius: 7, weight: 2, fillOpacity: 0.9 }, def.style || {}));
-  }
-
-  function bindFeature(def, feature, lyr) {
-    var p = feature.properties || {};
-    var id = feature.id || p.id;
-    if (id) features[id] = { layer: lyr, overlay: def.id, typ: p.typ };
-    var html = def.popup
-      ? popupHtml({ title: def.popup.title, text: def.popup.text, source: def.source })
-      : popupHtml({
-        title: p.nazev || p.nazov || p.name || '',
-        text: p.popis || p.description || '',
-        category: def.categories && def.categories[p.typ],
-        photos: [].concat(p.foto || []),
-      });
-    if (html) lyr.bindPopup(html, { minWidth: 240, maxWidth: 260, autoPanPaddingTopLeft: [16, 60] });
-  }
-
-  function popupHtml(o) {
-    if (!o.title && !o.text) return '';
-    var html = '<div class="popup">';
-    if (o.photos && o.photos.length) {
-      html += '<button type="button" class="popup__media" data-photos="' + esc(o.photos.join('|')) + '" ' +
-        'data-caption="' + esc(o.title) + '" aria-label="Zobrazit fotografie">' +
-        '<img class="popup__img" src="img/foto/nahled/' + esc(o.photos[0]) + '" alt="">' +
-        (o.photos.length > 1 ? '<span class="popup__count">' + o.photos.length + ' ' + fotoWord(o.photos.length) + '</span>' : '') +
-        '</button>';
-    }
-    if (o.category && o.category.label !== o.title) {
-      html += '<p class="popup__type"><img src="' + esc(o.category.icon) + '" alt="">' + esc(o.category.label) + '</p>';
-    }
-    if (o.title) html += '<h3 class="popup__title">' + esc(o.title) + '</h3>';
-    if (o.text) html += '<p class="popup__text">' + esc(o.text) + '</p>';
-    if (o.source) html += '<p class="popup__source">Zdroj: ' + esc(o.source) + '</p>';
-    return html + '</div>';
-  }
-
-  function fotoWord(n) { return n < 5 ? 'fotky' : 'fotek'; }
+  cfg.overlays.forEach(function (def) {
+    overlayDefs[def.id] = def;
+    var paneName = 'pane-' + def.id;
+    var pane = map.createPane(paneName);
+    pane.style.zIndex = def.zIndex || 400;
+    pane.classList.add('fade-pane');
+    var styles = Array.isArray(def.style) ? def.style : [def.style || {}];
+    var group = L.featureGroup([], { attribution: def.attribution });
+    var parts = styles.map(function (style, i) {
+      var top = i === styles.length - 1;
+      return L.geoJSON(null, {
+        pane: paneName,
+        interactive: top,
+        style: function () { return style; },
+        onEachFeature: top && def.popup ? function (f, lyr) {
+          lyr.bindPopup(cardHtml(def.popup), popupOptions('line'));
+        } : null,
+      }).addTo(group);
+    });
+    overlayLoaded.push(fetchJson(def.url).then(function (data) {
+      parts.forEach(function (p) { p.addData(data); });
+    }).catch(function (err) {
+      console.error('Vrstvu se nepodařilo načíst:', def.url, err);
+      toast('Vrstvu „' + def.name + '“ se nepodařilo načíst.');
+    }));
+    overlays[def.id] = group;
+  });
 
   function setOverlay(id, on) {
     var layer = overlays[id];
     if (!layer) return;
-    if (on && !map.hasLayer(layer)) layer.addTo(map);
-    if (!on && map.hasLayer(layer)) map.removeLayer(layer);
+    var pane = map.getPane('pane-' + id);
+    clearTimeout(fadeTimers[id]);
+    if (on) {
+      if (!map.hasLayer(layer)) {
+        pane.style.opacity = 0;
+        layer.addTo(map);
+      }
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { pane.style.opacity = 1; });
+      });
+    } else if (map.hasLayer(layer)) {
+      pane.style.opacity = 0;
+      fadeTimers[id] = setTimeout(function () { map.removeLayer(layer); }, 350);
+    }
     var input = document.querySelector('input[data-overlay="' + id + '"]');
-    if (input) input.checked = on;
+    if (input) {
+      input.checked = on;
+      input.closest('.legend-row').classList.toggle('is-off', !on);
+    }
   }
 
-  // Priblíženie na prvok (z časovej osi alebo zoznamu objektov) a otvorenie popupu
-  function showFeature(id) {
-    whenLoaded().then(function () {
-      var f = features[id];
-      if (!f) return;
-      setOverlay(f.overlay, true);
-      if (mobileQuery.matches) togglePanel(false);
-      var target = f.layer.getLatLng ? f.layer.getLatLng() : f.layer.getBounds().getCenter();
-      map.flyTo(target, Math.max(map.getZoom(), 18), { duration: 0.8 });
-      map.once('moveend', function () { f.layer.openPopup(); });
+  function isOverlayOn(id) {
+    var input = document.querySelector('input[data-overlay="' + id + '"]');
+    return input ? input.checked : map.hasLayer(overlays[id]);
+  }
+
+  // Zobrazenie vrstvy z časovej osi alebo galérie: zapnúť, priblížiť a krátko zablikať
+  function showOverlay(id) {
+    var def = overlayDefs[id];
+    if (!def) return;
+    var wasOn = isOverlayOn(id);
+    revealData();
+    setOverlay(id, true);
+    if (mqMobile.matches) setSheet(false);
+    Promise.all(overlayLoaded).then(function () {
+      var b = overlays[id].getBounds();
+      // rozliv siaha ďaleko za les, preto sa ukáže les s okolím
+      if (!b.isValid() || !viewBounds.pad(0.5).contains(b)) b = viewBounds;
+      map.flyToBounds(b, L.extend(viewPadding(), { duration: reduceMotion ? 0 : 0.9, maxZoom: 18 }));
+      var pane = map.getPane('pane-' + id);
+      pane.classList.remove('is-flash');
+      setTimeout(function () { pane.classList.add('is-flash'); }, reduceMotion ? 0 : 950);
+      setTimeout(function () { pane.classList.remove('is-flash'); }, 3400);
+    });
+    if (!wasOn) toast('Zapnuta vrstva „' + def.name + '“');
+  }
+
+  /* ---------- Body (vlastný zber) ---------- */
+  var poiLayer = L.featureGroup();
+  var poi = {};          // id -> { marker, popup, typ, ... }
+  var poiByType = {};    // typ -> [id]
+  var groups = {};
+  cfg.poi.groups.forEach(function (g) { groups[g.id] = g; });
+  var activeId = null;
+
+  var poiLoaded = fetchJson(cfg.poi.url).then(function (data) {
+    data.features.forEach(function (f, i) {
+      var p = f.properties || {};
+      var cat = cfg.poi.categories[p.typ];
+      if (!cat || !f.geometry) return;
+      var g = groups[cat.group];
+      var id = f.id || p.id || 'bod-' + i;
+      var latlng = L.latLng(f.geometry.coordinates[1], f.geometry.coordinates[0]);
+      var name = p.nazev || cat.label;
+      var marker = L.marker(latlng, {
+        icon: L.divIcon({
+          className: 'poi-marker',
+          html: '<span class="mk-wrap" style="--d:' + (i * 90) + 'ms">' + symHtml(cat, g) + '</span>',
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+        }),
+        keyboard: true,
+        riseOnHover: true,
+        zIndexOffset: g.shape === 'circle' ? 200 : 0,
+      });
+      marker.on('add', function () {
+        var el = marker.getElement();
+        el.setAttribute('aria-label', name);
+        el.setAttribute('role', 'button');
+        if (activeId === id) el.classList.add('is-active');
+      });
+      marker.on('click', function () { openPoi(id); });
+      if (canHover) {
+        marker.bindTooltip(name, { direction: 'top', offset: [0, -16], className: 'poi-tip', opacity: 1 });
+      }
+      var foto = [].concat(p.foto || [])[0];
+      var popup = L.popup(popupOptions(foto ? 'photo' : 'poi')).setContent(cardHtml({
+        title: name, text: p.popis, cat: cat, group: g, photo: foto,
+      }));
+      poi[id] = { id: id, marker: marker, popup: popup, latlng: latlng, typ: p.typ, name: name };
+      (poiByType[p.typ] = poiByType[p.typ] || []).push(id);
+      marker.addTo(poiLayer);
+    });
+  }).catch(function (err) {
+    console.error('Body se nepodařilo načíst:', err);
+    toast('Body se nepodařilo načíst.');
+  });
+
+  function openPoi(id) {
+    revealData();
+    poiLoaded.then(function () {
+      var item = poi[id];
+      if (!item) return;
+      if (mqMobile.matches) setSheet(false);
+      item.marker.closeTooltip();
+      setActive(id);
+      map.closePopup();
+      flyToPoint(item.latlng, Math.max(map.getZoom(), 18), function () {
+        if (activeId === id) item.popup.setLatLng(item.latlng).openOn(map);
+      });
     });
   }
 
-  function showLayers(layers) {
-    var bounds = L.featureGroup(layers).getBounds();
-    if (mobileQuery.matches) togglePanel(false);
-    map.flyToBounds(bounds, { padding: [70, 70], maxZoom: 18, duration: 0.8 });
-  }
-
-  function whenLoaded() {
-    return Promise.all(Object.keys(loaded).map(function (k) { return loaded[k]; }));
-  }
-
-  /* ---------- Prepínač vrstiev a legenda v paneli ---------- */
-  var baseList = document.getElementById('base-layers');
-  cfg.baseLayers.forEach(function (def) {
-    baseList.appendChild(layerRow('radio', 'base', def.id, def.name, def.source));
-  });
-  baseList.addEventListener('change', function (e) {
-    if (e.target.name === 'base') setBase(e.target.value);
-  });
-
-  var overlayList = document.getElementById('overlay-layers');
-  cfg.overlays.forEach(function (def) {
-    var row = layerRow('checkbox', 'overlay-' + def.id, def.id, def.name, def.source, def.legend);
-    row.querySelector('input').setAttribute('data-overlay', def.id);
-    overlayList.appendChild(row);
-    if (def.categories) overlayList.appendChild(categoryLegend(def.categories));
-  });
-  overlayList.addEventListener('change', function (e) {
-    var id = e.target.getAttribute('data-overlay');
-    if (!id) return;
-    setOverlay(id, e.target.checked);
-    if (id === orthoOverlayId() && !e.target.checked && compare.active) compare.disable();
-  });
-
-  function layerRow(type, name, value, label, source, legend) {
-    var row = document.createElement('label');
-    row.className = 'layer-row';
-    var input = document.createElement('input');
-    input.type = type;
-    input.name = name;
-    input.value = value;
-    row.appendChild(input);
-    if (legend) {
-      var sw = document.createElement('span');
-      sw.className = 'swatch swatch--' + (legend.type || 'polygon');
-      if (legend.color) sw.style.setProperty('--swatch', legend.color);
-      row.appendChild(sw);
+  function setActive(id) {
+    if (activeId && poi[activeId]) {
+      var prev = poi[activeId].marker.getElement();
+      if (prev) prev.classList.remove('is-active');
     }
-    var text = document.createElement('span');
-    text.className = 'layer-row__label';
-    text.textContent = label;
-    if (source) {
-      var src = document.createElement('small');
-      src.textContent = source;
-      text.appendChild(src);
-    }
-    row.appendChild(text);
-    return row;
-  }
-
-  function categoryLegend(categories) {
-    var ul = document.createElement('ul');
-    ul.className = 'legend-sub';
-    Object.keys(categories).forEach(function (key) {
-      var li = document.createElement('li');
-      li.innerHTML = '<span class="poi poi--small"><img src="' + esc(categories[key].icon) + '" alt=""></span>' +
-        esc(categories[key].label);
-      ul.appendChild(li);
+    activeId = id;
+    Array.prototype.forEach.call(document.querySelectorAll('.legend-row[data-typ]'), function (row) {
+      row.classList.toggle('is-active', !!id && row.getAttribute('data-typ') === poi[id].typ);
     });
-    return ul;
+    if (id) {
+      var el = poi[id].marker.getElement();
+      if (el) el.classList.add('is-active');
+    }
   }
 
-  // Počiatočný stav
-  setBase((cfg.baseLayers.filter(function (d) { return d.default; })[0] || cfg.baseLayers[0]).id);
-  cfg.overlays.forEach(function (def) { setOverlay(def.id, !!def.visible); });
-
-  /* ---------- Ovládacie prvky na mape ---------- */
-  var ButtonControl = L.Control.extend({
-    options: { position: 'topright', title: '', html: '', className: '', onClick: null },
-    onAdd: function () {
-      var wrap = L.DomUtil.create('div', 'leaflet-bar map-btn ' + this.options.className);
-      var btn = L.DomUtil.create('button', 'map-btn__button', wrap);
-      btn.type = 'button';
-      btn.title = this.options.title;
-      btn.setAttribute('aria-label', this.options.title);
-      btn.innerHTML = this.options.html;
-      L.DomEvent.disableClickPropagation(wrap);
-      L.DomEvent.on(btn, 'click', this.options.onClick, this);
-      this.button = btn;
-      return wrap;
-    },
+  map.on('popupclose', function (e) {
+    if (activeId && poi[activeId] && poi[activeId].popup === e.popup) setActive(null);
   });
 
-  new ButtonControl({
-    title: 'Zobrazit celé území',
-    html: icon('home'),
-    onClick: function () { map.fitBounds(viewBounds, { padding: [20, 20] }); },
-  }).addTo(map);
+  function pulseType(typ, on) {
+    (poiByType[typ] || []).forEach(function (id) {
+      var el = poi[id].marker.getElement();
+      if (el) el.classList.toggle('is-pulse', on);
+    });
+  }
 
-  new ButtonControl({
-    title: 'Moje poloha',
-    html: icon('locate'),
-    onClick: function () { map.locate({ setView: true, maxZoom: 18, enableHighAccuracy: true }); },
-  }).addTo(map);
-
-  var compareControl = new ButtonControl({
-    title: 'Porovnat naše ortofoto s ortofotem ČÚZK',
-    html: icon('compare'),
-    className: 'map-btn--compare',
-    onClick: function () { compare.active ? compare.disable() : compare.enable(); },
-  }).addTo(map);
-
-  // Poloha používateľa
-  var locationLayer = L.layerGroup().addTo(map);
-  map.on('locationfound', function (e) {
-    locationLayer.clearLayers();
-    L.circle(e.latlng, { radius: e.accuracy, className: 'loc-accuracy', interactive: false }).addTo(locationLayer);
-    L.circleMarker(e.latlng, { radius: 7, className: 'loc-dot' }).addTo(locationLayer);
-  });
-  map.on('locationerror', function () { toast('Polohu se nepodařilo zjistit.'); });
+  // Prelet na bod tak, aby bod bol v strede voľnej časti mapy a nad ním bolo miesto na popup
+  function flyToPoint(latlng, zoom, done) {
+    var r = visibleRect();
+    var size = map.getSize();
+    var target = L.point((r.left + r.right) / 2, r.top + (r.bottom - r.top) * 0.74);
+    var offset = target.subtract(size.divideBy(2));
+    var center = map.unproject(map.project(latlng, zoom).subtract(offset), zoom);
+    var finished = false;
+    var finish = function () {
+      if (finished) return;
+      finished = true;
+      if (done) done();
+    };
+    if (reduceMotion) {
+      map.setView(center, zoom, { animate: false });
+      finish();
+      return;
+    }
+    map.once('moveend', finish);
+    map.flyTo(center, zoom, { duration: 0.9 });
+    setTimeout(finish, 1500);
+  }
 
   /* ---------- Porovnanie ortofot (posuvník) ---------- */
   var compare = (function () {
+    var pane = map.createPane('orthoPane');
+    pane.style.zIndex = 250;
+    var index = null;
+    var indexReady = fetchJson(cfg.ortho.index).then(function (data) {
+      index = new Set();
+      Object.keys(data).forEach(function (z) {
+        Object.keys(data[z]).forEach(function (x) {
+          data[z][x].forEach(function (r) {
+            for (var y = r[0]; y <= r[1]; y++) index.add(z + '/' + x + '/' + y);
+          });
+        });
+      });
+    }).catch(function () { index = null; });
+
+    // Dlaždice mimo zoznamu sa nepýtajú (prázdny obrázok namiesto chyby 404)
+    var OrthoLayer = L.TileLayer.extend({
+      getTileUrl: function (c) {
+        if (index && !index.has(c.z + '/' + c.x + '/' + c.y)) return EMPTY_TILE;
+        return L.TileLayer.prototype.getTileUrl.call(this, c);
+      },
+    });
+    var layer = new OrthoLayer(cfg.ortho.url, L.extend({
+      pane: 'orthoPane',
+      bounds: orthoBounds,
+      maxZoom: cfg.map.maxZoom,
+    }, cfg.ortho.options));
+
     var mapEl = map.getContainer();
-    var orthoPane = map.getPane('orthoPane');
     var ui = L.DomUtil.create('div', 'compare', mapEl);
-    ui.innerHTML =
-      '<span class="compare__label compare__label--left">Naše ortofoto (dron)</span>' +
-      '<span class="compare__label compare__label--right">Ortofoto ČÚZK</span>' +
-      '<div class="compare__divider"><button type="button" class="compare__handle" role="slider" ' +
-      'aria-label="Posuvník porovnání" aria-valuemin="0" aria-valuemax="100">' + icon('drag') + '</button></div>';
-    var divider = ui.querySelector('.compare__divider');
+    ui.innerHTML = '<div class="compare__line">' +
+      '<span class="compare__tag compare__tag--left">' + esc(cfg.ortho.labelLeft) + '</span>' +
+      '<span class="compare__tag compare__tag--right">' + esc(cfg.ortho.labelRight) + '</span>' +
+      '<button type="button" class="compare__handle" role="slider" aria-label="Posuvník porovnání ortofot" ' +
+      'aria-valuemin="0" aria-valuemax="100">' + icon('drag') + '</button></div>';
+    var line = ui.querySelector('.compare__line');
     var handle = ui.querySelector('.compare__handle');
+    var tagLeft = ui.querySelector('.compare__tag--left');
+    var tagRight = ui.querySelector('.compare__tag--right');
     L.DomEvent.disableClickPropagation(ui);
     L.DomEvent.disableScrollPropagation(ui);
 
-    var state = { active: false, ratio: 0.5, prevBase: null };
+    var active = false;
+    var x = 0;
+    var raf = null;
+
+    function clampX(v) {
+      var r = visibleRect();
+      return Math.max(r.left + 24, Math.min(map.getSize().x - 24, v));
+    }
 
     function update() {
-      if (!state.active) { orthoPane.style.clip = ''; return; }
+      if (!active) {
+        pane.style.clip = '';
+        return;
+      }
       var size = map.getSize();
-      var x = Math.round(size.x * state.ratio);
       var nw = map.containerPointToLayerPoint([0, 0]);
       var se = map.containerPointToLayerPoint(size);
       var cut = map.containerPointToLayerPoint([x, 0]).x;
-      orthoPane.style.clip = 'rect(' + nw.y + 'px, ' + cut + 'px, ' + se.y + 'px, ' + nw.x + 'px)';
-      divider.style.left = x + 'px';
-      handle.setAttribute('aria-valuenow', Math.round(state.ratio * 100));
+      // vľavo ortofoto Esri, vpravo naše ortofoto
+      pane.style.clip = 'rect(' + nw.y + 'px, ' + se.x + 'px, ' + se.y + 'px, ' + cut + 'px)';
+      line.style.transform = 'translateX(' + x + 'px)';
+      var r = visibleRect();
+      handle.setAttribute('aria-valuenow', Math.round(100 * (x - r.left) / Math.max(1, size.x - r.left)));
+      ui.classList.toggle('hide-left', x - r.left < tagLeft.offsetWidth + 24);
+      ui.classList.toggle('hide-right', size.x - x < tagRight.offsetWidth + 24);
     }
 
-    function setRatio(r) {
-      state.ratio = Math.min(0.98, Math.max(0.02, r));
+    function setX(v) {
+      x = clampX(v);
       update();
+    }
+
+    function animateTo(to) {
+      cancelAnimationFrame(raf);
+      var from = x;
+      var t0 = null;
+      var step = function (t) {
+        if (!t0) t0 = t;
+        var k = Math.min(1, (t - t0) / 900);
+        var e = 1 - Math.pow(1 - k, 3);
+        setX(from + (to - from) * e);
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
     }
 
     handle.addEventListener('pointerdown', function (e) {
       e.preventDefault();
+      cancelAnimationFrame(raf);
       handle.setPointerCapture(e.pointerId);
       map.dragging.disable();
       ui.classList.add('is-dragging');
     });
     handle.addEventListener('pointermove', function (e) {
       if (!handle.hasPointerCapture(e.pointerId)) return;
-      var rect = mapEl.getBoundingClientRect();
-      setRatio((e.clientX - rect.left) / rect.width);
+      setX(e.clientX - mapEl.getBoundingClientRect().left);
     });
-    function endDrag(e) {
+    var endDrag = function (e) {
       if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
       map.dragging.enable();
       ui.classList.remove('is-dragging');
-    }
+    };
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);
     handle.addEventListener('keydown', function (e) {
-      var step = e.shiftKey ? 0.1 : 0.02;
-      if (e.key === 'ArrowLeft') { setRatio(state.ratio - step); e.preventDefault(); }
-      if (e.key === 'ArrowRight') { setRatio(state.ratio + step); e.preventDefault(); }
+      var step = (e.shiftKey ? 0.1 : 0.03) * map.getSize().x;
+      if (e.key === 'ArrowLeft') { setX(x - step); e.preventDefault(); }
+      if (e.key === 'ArrowRight') { setX(x + step); e.preventDefault(); }
     });
 
     map.on('move zoom zoomend resize viewreset', update);
 
     return {
-      get active() { return state.active; },
+      get active() { return active; },
+      update: function () { if (active) setX(x); },
       enable: function () {
-        state.active = true;
-        state.prevBase = activeBaseId;
-        setBase('cuzk-orto');
-        setOverlay(orthoOverlayId(), true);
-        mapEl.classList.add('is-comparing');
-        compareControl.button.classList.add('is-active');
-        compareControl.button.setAttribute('aria-pressed', 'true');
-        if (!map.getBounds().intersects(orthoBounds)) map.fitBounds(orthoBounds, { padding: [20, 20] });
-        update();
+        if (active) return;
+        active = true;
+        revealData();
+        map.closePopup();
+        indexReady.then(function () { if (active) layer.addTo(map); });
+        ui.classList.add('is-on');
+        if (!map.getBounds().intersects(orthoBounds) || map.getZoom() < 15) {
+          map.flyToBounds(viewBounds, L.extend(viewPadding(), { duration: reduceMotion ? 0 : 0.8 }));
+        }
+        var r = visibleRect();
+        var target = (r.left + r.right) / 2;
+        if (reduceMotion) {
+          setX(target);
+        } else {
+          x = map.getSize().x - 24;
+          update();
+          setTimeout(function () { animateTo(target); }, 150);
+        }
       },
       disable: function () {
-        state.active = false;
-        if (state.prevBase) setBase(state.prevBase);
-        mapEl.classList.remove('is-comparing');
-        compareControl.button.classList.remove('is-active');
-        compareControl.button.setAttribute('aria-pressed', 'false');
+        if (!active) return;
+        active = false;
+        cancelAnimationFrame(raf);
+        map.removeLayer(layer);
+        ui.classList.remove('is-on');
         update();
       },
     };
   })();
 
-  function orthoOverlayId() {
-    var def = cfg.overlays.filter(function (d) { return d.type === 'tiles'; })[0];
-    return def ? def.id : null;
-  }
+  /* ---------- Panel: čísla, legenda, časová os, fotky, autori ---------- */
+  var statsEl = document.getElementById('stats');
+  (cfg.stats || []).forEach(function (s, i) {
+    var div = document.createElement('div');
+    div.className = 'stat';
+    div.innerHTML = '<dt>' + esc(s.label) + '</dt><dd><span class="stat__num">' + fmt(s.value, s.decimals) +
+      '</span>' + (s.unit ? '<small>' + esc(s.unit) + '</small>' : '') + '</dd>';
+    statsEl.appendChild(div);
+    if (!reduceMotion) countUp(div.querySelector('.stat__num'), s.value, s.decimals || 0, 200 + i * 120);
+  });
 
-  /* ---------- Záložka O místě: zoznam objektov a galéria ---------- */
-  var poiList = document.getElementById('poi-list');
-  var poiDef = cfg.overlays.filter(function (d) { return d.categories; })[0];
-  if (poiList && poiDef) {
-    loaded[poiDef.id].then(function () {
-      Object.keys(poiDef.categories).forEach(function (typ) {
-        var cat = poiDef.categories[typ];
-        var items = Object.keys(features)
-          .filter(function (id) { return features[id].overlay === poiDef.id && features[id].typ === typ; })
-          .map(function (id) { return features[id].layer; });
-        if (!items.length) return;
-        var li = document.createElement('li');
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'poi-link';
-        btn.innerHTML = '<span class="poi poi--small"><img src="' + esc(cat.icon) + '" alt=""></span>' +
-          '<span class="poi-link__label">' + esc(items.length > 1 ? (cat.plural || cat.label) : cat.label) + '</span>' +
-          (items.length > 1 ? '<span class="poi-link__count">' + items.length + '</span>' : '');
-        btn.addEventListener('click', function () {
-          if (items.length === 1) {
-            var id = Object.keys(features).filter(function (k) { return features[k].layer === items[0]; })[0];
-            showFeature(id);
-          } else {
-            setOverlay(poiDef.id, true);
-            showLayers(items);
-          }
-        });
-        li.appendChild(btn);
-        poiList.appendChild(li);
+  // Legenda: body (odkazy na mapu) a vrstvy (prepínače)
+  var legend = document.getElementById('legend');
+  cfg.poi.groups.forEach(function (g) {
+    var list = legendGroup(g.name);
+    Object.keys(cfg.poi.categories).forEach(function (typ) {
+      var cat = cfg.poi.categories[typ];
+      if (cat.group !== g.id) return;
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'legend-row';
+      btn.setAttribute('data-typ', typ);
+      btn.innerHTML = symHtml(cat, g) +
+        '<span class="legend-row__text">' + esc(cat.label) + '</span>' +
+        '<span class="legend-row__count" hidden></span>' +
+        '<svg class="legend-row__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+      btn.addEventListener('mouseenter', function () { pulseType(typ, true); });
+      btn.addEventListener('mouseleave', function () { pulseType(typ, false); });
+      btn.addEventListener('click', function () {
+        var ids = poiByType[typ] || [];
+        if (ids.length === 1) return openPoi(ids[0]);
+        if (!ids.length) return;
+        revealData();
+        if (mqMobile.matches) setSheet(false);
+        map.closePopup();
+        var b = L.latLngBounds(ids.map(function (id) { return poi[id].latlng; }));
+        map.flyToBounds(b, L.extend(viewPadding(60), { maxZoom: 18, duration: reduceMotion ? 0 : 0.9 }));
+        pulseType(typ, true);
+        setTimeout(function () { pulseType(typ, false); }, 3000);
       });
+      li.appendChild(btn);
+      list.appendChild(li);
     });
+  });
+  poiLoaded.then(function () {
+    Object.keys(poiByType).forEach(function (typ) {
+      var n = poiByType[typ].length;
+      var row = legend.querySelector('.legend-row[data-typ="' + typ + '"]');
+      if (!row || n < 2) return;
+      var cat = cfg.poi.categories[typ];
+      row.querySelector('.legend-row__text').textContent = cat.plural || cat.label;
+      var c = row.querySelector('.legend-row__count');
+      c.textContent = n;
+      c.hidden = false;
+    });
+  });
+
+  var overlayGroups = {};
+  cfg.overlays.forEach(function (def) {
+    var list = overlayGroups[def.group] || (overlayGroups[def.group] = legendGroup(def.group));
+    var li = document.createElement('li');
+    var row = document.createElement('label');
+    row.className = 'legend-row';
+    row.innerHTML = '<span class="swatch swatch--' + esc(def.legend) + '" aria-hidden="true"></span>' +
+      '<span class="legend-row__text">' + esc(def.name) + (def.note ? '<small>' + esc(def.note) + '</small>' : '') + '</span>' +
+      '<input type="checkbox" class="switch" role="switch" data-overlay="' + esc(def.id) + '">';
+    row.querySelector('input').addEventListener('change', function (e) {
+      revealData();
+      setOverlay(def.id, e.target.checked);
+    });
+    li.appendChild(row);
+    list.appendChild(li);
+  });
+
+  function legendGroup(name) {
+    var wrap = document.createElement('div');
+    wrap.className = 'legend-group';
+    wrap.innerHTML = '<h3 class="legend-group__title">' + esc(name) + '</h3><ul class="legend-list"></ul>';
+    legend.appendChild(wrap);
+    return wrap.querySelector('ul');
   }
 
+  // Časová os
+  var timeline = document.getElementById('timeline');
+  var prevYear = null;
+  (cfg.timeline || []).forEach(function (item) {
+    var linked = item.misto || item.vrstva || item.porovnat;
+    var li = document.createElement('li');
+    li.className = 'tl' + (item.budoucnost ? ' tl--future' : '') + (item.rok === prevYear ? ' tl--same' : '') +
+      (linked ? ' tl--linked' : '');
+    li.innerHTML = '<span class="tl__year">' + esc(item.rok) + '</span><span class="tl__dot" aria-hidden="true"></span>' +
+      '<div class="tl__body"><p class="tl__text">' + esc(item.text) + '</p></div>';
+    if (linked) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip-btn';
+      btn.innerHTML = icon(item.porovnat ? 'compare' : item.misto ? 'pin' : 'layers') + esc(item.akce || 'Na mapě');
+      btn.addEventListener('click', function () {
+        if (item.misto) return openPoi(item.misto);
+        if (item.porovnat) {
+          if (mqMobile.matches) setSheet(false);
+          return setMode('porovnat');
+        }
+        showOverlay(item.vrstva);
+      });
+      li.querySelector('.tl__body').appendChild(btn);
+    }
+    timeline.appendChild(li);
+    prevYear = item.rok;
+  });
+
+  // Fotky
   var gallery = document.getElementById('gallery');
   var galleryItems = (cfg.gallery || []).map(function (g) {
-    return { src: 'img/foto/' + g.foto, thumb: 'img/foto/nahled/' + g.foto, caption: g.popis };
+    return { src: 'img/foto/' + g.foto, thumb: 'img/foto/nahled/' + g.foto, caption: g.popis, misto: g.misto, vrstva: g.vrstva };
   });
   galleryItems.forEach(function (item, i) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'gallery__item';
-    btn.setAttribute('aria-label', 'Zobrazit fotografii: ' + item.caption);
-    btn.innerHTML = '<img src="' + esc(item.thumb) + '" alt="' + esc(item.caption) + '" loading="lazy">';
+    btn.setAttribute('aria-label', 'Zvětšit fotografii: ' + item.caption);
+    btn.innerHTML = '<img src="' + esc(item.thumb) + '" srcset="' + esc(item.thumb) + ' 480w, ' + esc(item.src) + ' 1600w" ' +
+      'sizes="' + (i === 0 ? '320px' : '160px') + '" alt="" loading="lazy">' +
+      '<span class="gallery__cap">' + esc(item.caption) + '</span>';
     btn.addEventListener('click', function () { lightbox.open(galleryItems, i); });
     gallery.appendChild(btn);
   });
 
-  // Fotky v popupoch otvárajú lightbox
+  // Fotka v popupe otvorí lightbox
   map.getContainer().addEventListener('click', function (e) {
-    var btn = e.target.closest ? e.target.closest('.popup__media') : null;
+    var btn = e.target.closest ? e.target.closest('.card__media') : null;
     if (!btn) return;
-    var caption = btn.getAttribute('data-caption');
-    var items = btn.getAttribute('data-photos').split('|').map(function (f) {
-      return { src: 'img/foto/' + f, caption: caption };
-    });
-    lightbox.open(items, 0);
+    var f = btn.getAttribute('data-photo');
+    lightbox.open([{ src: 'img/foto/' + f, caption: btn.getAttribute('data-caption') }], 0);
   });
 
-  /* ---------- Záložka Historie: časová os ---------- */
-  var timeline = document.getElementById('timeline');
-  (cfg.timeline || []).forEach(function (item) {
+  // Autori a zdroje
+  var team = document.getElementById('team');
+  (cfg.team || []).forEach(function (name) {
     var li = document.createElement('li');
-    li.className = 'timeline__item' + (item.budoucnost ? ' timeline__item--future' : '');
-    li.innerHTML = '<span class="timeline__year">' + esc(item.rok) + '</span>' +
-      '<p class="timeline__text">' + esc(item.text) + '</p>';
-    if (item.misto || item.vrstva) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'link-btn';
-      btn.textContent = item.misto ? 'Ukázat na mapě' : 'Zobrazit v mapě';
-      btn.addEventListener('click', function () {
-        if (item.misto) return showFeature(item.misto);
-        setOverlay(item.vrstva, true);
-        if (mobileQuery.matches) togglePanel(false);
-        map.flyToBounds(viewBounds, { padding: [20, 20], duration: 0.8 });
-        var def = cfg.overlays.filter(function (d) { return d.id === item.vrstva; })[0];
-        if (def) toast('Zapnuta vrstva „' + def.name + '“.');
-      });
-      li.appendChild(btn);
-    }
-    timeline.appendChild(li);
+    li.textContent = name;
+    team.appendChild(li);
+  });
+  var sources = document.getElementById('sources');
+  (cfg.sources || []).forEach(function (s) {
+    var li = document.createElement('li');
+    var name = s.url
+      ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener"><strong>' + esc(s.name) + '</strong></a>'
+      : '<strong>' + esc(s.name) + '</strong>';
+    li.innerHTML = name + (s.detail ? ' – ' + esc(s.detail) : '');
+    sources.appendChild(li);
   });
 
-  /* ---------- Lightbox na fotky ---------- */
+  // Sekcie panelu sa plynulo objavia pri rolovaní
+  var reveals = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !reduceMotion) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        en.target.classList.add('is-visible');
+        io.unobserve(en.target);
+      });
+    }, { root: panelScroll, threshold: 0.08 });
+    Array.prototype.forEach.call(reveals, function (n) { io.observe(n); });
+  } else {
+    Array.prototype.forEach.call(reveals, function (n) { n.classList.add('is-visible'); });
+  }
+
+  /* ---------- Lightbox ---------- */
   var lightbox = (function () {
     var el = document.getElementById('lightbox');
     var img = el.querySelector('.lightbox__img');
-    var caption = el.querySelector('.lightbox__caption');
+    var text = el.querySelector('.lightbox__text');
+    var mapBtn = el.querySelector('.lightbox__map');
     var prev = el.querySelector('.lightbox__nav--prev');
     var next = el.querySelector('.lightbox__nav--next');
     var closeBtn = el.querySelector('.lightbox__close');
     var items = [];
     var index = 0;
     var lastFocus = null;
+    var touchX = null;
 
     function show(i) {
       index = (i + items.length) % items.length;
-      img.src = items[index].src;
-      img.alt = items[index].caption || '';
-      caption.textContent = items[index].caption +
-        (items.length > 1 ? ' (' + (index + 1) + ' / ' + items.length + ')' : '');
+      var it = items[index];
+      img.classList.remove('is-in');
+      void img.offsetWidth;
+      img.classList.add('is-in');
+      img.src = it.src;
+      img.alt = it.caption || '';
+      text.innerHTML = esc(it.caption || '') +
+        (items.length > 1 ? '<span class="lightbox__count">' + (index + 1) + ' / ' + items.length + '</span>' : '');
+      mapBtn.hidden = !(it.misto || it.vrstva);
       prev.hidden = next.hidden = items.length < 2;
     }
 
@@ -510,6 +711,19 @@
     next.addEventListener('click', function () { show(index + 1); });
     closeBtn.addEventListener('click', close);
     el.addEventListener('click', function (e) { if (e.target === el) close(); });
+    mapBtn.addEventListener('click', function () {
+      var it = items[index];
+      close();
+      if (it.misto) openPoi(it.misto);
+      else if (it.vrstva) showOverlay(it.vrstva);
+    });
+    el.addEventListener('touchstart', function (e) { touchX = e.touches[0].clientX; }, { passive: true });
+    el.addEventListener('touchend', function (e) {
+      if (touchX == null || items.length < 2) return;
+      var dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
+      touchX = null;
+    });
 
     return {
       open: function (list, i) {
@@ -523,61 +737,224 @@
     };
   })();
 
-  /* ---------- Panel: záložky a zbalenie ---------- */
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs__btn'));
-  tabs.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      tabs.forEach(function (b) {
-        var on = b === btn;
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-        document.getElementById('tab-' + b.getAttribute('data-tab')).hidden = !on;
-      });
-      document.querySelector('.panel__body').scrollTop = 0;
-      if (appEl.classList.contains('panel-collapsed')) togglePanel(true);
-    });
-  });
+  /* ---------- Panel: zbalenie na počítači, spodný list na mobile ---------- */
+  var collapseBtn = document.getElementById('panel-collapse');
+  var openBtn = document.getElementById('panel-open');
+  var grip = document.getElementById('panel-grip');
+  var head = document.getElementById('panel-head');
+  var sheetOpen = false;
 
-  var panelToggle = document.getElementById('panel-toggle');
-  panelToggle.addEventListener('click', function () {
-    togglePanel(appEl.classList.contains('panel-collapsed'));
-  });
-  if (mobileQuery.matches) togglePanel(false);
+  collapseBtn.addEventListener('click', function () { setCollapsed(true); });
+  openBtn.addEventListener('click', function () { setCollapsed(false); });
 
-  function togglePanel(open) {
-    appEl.classList.toggle('panel-collapsed', !open);
-    panelToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    panelToggle.setAttribute('title', open ? 'Skrýt panel' : 'Zobrazit panel');
-    setTimeout(function () { map.invalidateSize(); }, 320);
+  function setCollapsed(c) {
+    app.classList.toggle('is-collapsed', c);
+    openBtn.hidden = !c;
+    if (!c) collapseBtn.focus();
+    else openBtn.focus();
+    afterLayout();
   }
 
-  /* ---------- Záložka O projektu ---------- */
-  var srcList = document.getElementById('sources');
-  (cfg.sources || []).forEach(function (s) {
-    var li = document.createElement('li');
-    var name = s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>' : esc(s.name);
-    li.innerHTML = name + (s.detail ? ' – ' + esc(s.detail) : '');
-    srcList.appendChild(li);
-  });
-  var teamList = document.getElementById('team');
-  if (cfg.team && cfg.team.length) {
-    cfg.team.forEach(function (m) {
-      var li = document.createElement('li');
-      li.textContent = m;
-      teamList.appendChild(li);
+  function peekHeight() {
+    if (!mqMobile.matches) return 0;
+    return parseFloat(app.style.getPropertyValue('--peek')) || 200;
+  }
+
+  function measurePeek() {
+    if (!mqMobile.matches) return;
+    var h = statsEl.offsetTop + statsEl.offsetHeight + 16;
+    app.style.setProperty('--peek', Math.round(h) + 'px');
+  }
+
+  function setSheet(open) {
+    if (!mqMobile.matches) return;
+    sheetOpen = open;
+    app.classList.toggle('sheet-open', open);
+    grip.setAttribute('aria-expanded', open ? 'true' : 'false');
+    grip.setAttribute('aria-label', open ? 'Sbalit panel' : 'Rozbalit panel');
+    if (!open) panelScroll.scrollTop = 0;
+  }
+
+  var drag = null;
+  [grip, head].forEach(function (handleEl) {
+    handleEl.addEventListener('pointerdown', function (e) {
+      if (!mqMobile.matches || e.button > 0) return;
+      if (e.target.closest('button') && handleEl !== grip) return;
+      drag = { el: handleEl, id: e.pointerId, y0: e.clientY, t0: Date.now(), moved: false,
+        base: sheetOpen ? 0 : panel.offsetHeight - peekHeight() };
+      handleEl.setPointerCapture(e.pointerId);
     });
+    handleEl.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dy = e.clientY - drag.y0;
+      if (!drag.moved && Math.abs(dy) < 6) return;
+      drag.moved = true;
+      app.classList.add('is-dragging');
+      var max = panel.offsetHeight - peekHeight();
+      panel.style.transform = 'translateY(' + Math.max(0, Math.min(max, drag.base + dy)) + 'px)';
+    });
+    var end = function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dy = e.clientY - drag.y0;
+      var v = dy / Math.max(1, Date.now() - drag.t0);
+      var max = panel.offsetHeight - peekHeight();
+      var moved = drag.moved;
+      var y = drag.base + dy;
+      drag = null;
+      app.classList.remove('is-dragging');
+      panel.style.transform = '';
+      if (!moved) return setSheet(!sheetOpen);
+      setSheet(v < -0.35 || (v <= 0.35 && y < max / 2));
+    };
+    handleEl.addEventListener('pointerup', end);
+    handleEl.addEventListener('pointercancel', end);
+  });
+  grip.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      setSheet(!sheetOpen);
+      e.preventDefault();
+    }
+  });
+
+  function afterLayout() {
+    measurePeek();
+    updatePopupPadding();
+    moveThumb();
+    setTimeout(function () {
+      map.invalidateSize();
+      compare.update();
+      updatePopupPadding();
+    }, 460);
+  }
+
+  var onMqChange = function () {
+    app.classList.remove('sheet-open', 'is-collapsed');
+    openBtn.hidden = true;
+    sheetOpen = false;
+    if (!mqMobile.matches) app.style.removeProperty('--peek');
+    afterLayout();
+  };
+  if (mqMobile.addEventListener) mqMobile.addEventListener('change', onMqChange);
+  else mqMobile.addListener(onMqChange);
+  window.addEventListener('resize', function () {
+    measurePeek();
+    moveThumb();
+    updatePopupPadding();
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { measurePeek(); moveThumb(); });
+  }
+
+  /* ---------- Úvod: prelet nad les, potom sa objavia vrstvy a body ---------- */
+  var dataShown = false;
+  function revealData() {
+    if (dataShown) return;
+    dataShown = true;
+    cfg.overlays.forEach(function (def) { setOverlay(def.id, !!def.visible); });
+    poiLayer.addTo(map);
+  }
+
+  function goHome() {
+    map.flyToBounds(viewBounds, L.extend(viewPadding(), { duration: reduceMotion ? 0 : 1 }));
+  }
+
+  // Poloha používateľa
+  var locationLayer = L.layerGroup().addTo(map);
+  function locate() { map.locate({ setView: false, enableHighAccuracy: true }); }
+  map.on('locationfound', function (e) {
+    locationLayer.clearLayers();
+    L.circle(e.latlng, { radius: e.accuracy, className: 'loc-accuracy', interactive: false }).addTo(locationLayer);
+    L.circleMarker(e.latlng, { radius: 7, className: 'loc-dot', interactive: false }).addTo(locationLayer);
+    map.flyTo(e.latlng, Math.max(map.getZoom(), 17), { duration: reduceMotion ? 0 : 1 });
+  });
+  map.on('locationerror', function () { toast('Polohu se nepodařilo zjistit.'); });
+
+  measurePeek();
+  updatePopupPadding();
+  setMode('ortofoto');
+
+  if (reduceMotion) {
+    map.fitBounds(viewBounds, viewPadding());
+    revealData();
   } else {
-    teamList.innerHTML = '<li class="muted">Doplníme</li>';
+    map.setView(cfg.map.intro.center, cfg.map.intro.zoom, { animate: false });
+    var started = false;
+    var go = function () {
+      if (started) return;
+      started = true;
+      map.once('moveend', revealData);
+      map.flyToBounds(viewBounds, L.extend(viewPadding(), { duration: 2.2 }));
+      setTimeout(revealData, 3000);
+    };
+    bases.ortofoto.once('load', function () { setTimeout(go, 300); });
+    setTimeout(go, 1600);
   }
+  map.getContainer().classList.toggle('zoom-low', map.getZoom() < 14);
 
   /* ---------- Pomocné funkcie ---------- */
+  function cardHtml(o) {
+    var h = '<article class="card">';
+    if (o.photo) {
+      h += '<button type="button" class="card__media" data-photo="' + esc(o.photo) + '" data-caption="' + esc(o.title) +
+        '" aria-label="Zvětšit fotografii"><img src="img/foto/nahled/' + esc(o.photo) + '" srcset="img/foto/nahled/' +
+        esc(o.photo) + ' 480w, img/foto/' + esc(o.photo) + ' 1600w" sizes="290px" alt=""></button>';
+    }
+    h += '<div class="card__body">';
+    if (o.group) h += '<p class="card__kicker">' + symHtml(o.cat, o.group, 'xs') + esc(o.group.kicker || o.group.name) + '</p>';
+    if (o.title) h += '<h3 class="card__title">' + esc(o.title) + '</h3>';
+    if (o.text) h += '<p class="card__text">' + esc(o.text) + '</p>';
+    if (o.source) h += '<p class="card__source">Zdroj: ' + esc(o.source) + '</p>';
+    return h + '</div></article>';
+  }
+
+  // kind: 'photo' = bod s fotkou, 'poi' = bod bez fotky, 'line' = línia alebo plocha
+  function popupOptions(kind) {
+    return {
+      minWidth: kind === 'line' ? 260 : 290,
+      maxWidth: kind === 'line' ? 260 : 290,
+      offset: kind === 'line' ? [0, -2] : [0, -18],
+      className: 'card-popup' + (kind === 'photo' ? ' card-popup--photo' : ''),
+    };
+  }
+
+  function symHtml(cat, g, size) {
+    var url = esc(cat.icon);
+    return '<span class="mk mk--' + g.shape + (size ? ' mk--' + size : '') + '" aria-hidden="true">' +
+      '<i class="mk__icon" style="-webkit-mask-image:url(' + url + ');mask-image:url(' + url + ')"></i></span>';
+  }
+
+  function fetchJson(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
+      return r.json();
+    });
+  }
+
+  function fmt(v, d) {
+    return Number(v).toLocaleString('cs-CZ', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+  }
+
+  function countUp(el, to, d, delay) {
+    var t0 = null;
+    el.textContent = fmt(0, d);
+    setTimeout(function () {
+      var step = function (t) {
+        if (!t0) t0 = t;
+        var k = Math.min(1, (t - t0) / 1400);
+        el.textContent = fmt(to * (1 - Math.pow(1 - k, 3)), d);
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }, delay || 0);
+  }
+
   function setText(id, text) {
     var el = document.getElementById(id);
     if (el && text) el.textContent = text;
   }
 
   function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
@@ -588,19 +965,20 @@
     el.textContent = msg;
     el.classList.add('is-visible');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('is-visible'); }, 4000);
+    toastTimer = setTimeout(function () { el.classList.remove('is-visible'); }, 3200);
   }
 
   function icon(name) {
     var paths = {
-      home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
-      locate: '<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>',
-      compare: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/><path d="m8 10-2 2 2 2M16 10l2 2-2 2"/>',
-      drag: '<path d="m9 8-4 4 4 4M15 8l4 4-4 4"/>',
+      home: '<path d="M4 11 12 4.5 20 11"/><path d="M6.5 9.5V19h11V9.5"/>',
+      locate: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/>',
+      compare: '<path d="M12 3v18"/><path d="m7 9-3 3 3 3M17 9l3 3-3 3"/>',
+      drag: '<path d="m9 7-5 5 5 5M15 7l5 5-5 5"/>',
+      pin: '<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+      layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
     };
-    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" ' +
-      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
+    return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">' + paths[name] + '</svg>';
   }
 
-  window.APP = { map: map, overlays: overlays, baseLayers: baseLayers, compare: compare, features: features, loaded: loaded };
+  window.APP = { map: map, overlays: overlays, bases: bases, poi: poi, compare: compare, setMode: setMode, openPoi: openPoi };
 })();
