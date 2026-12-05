@@ -29,31 +29,54 @@
       </header>
 
       <div class="panel__scroll" id="panel-scroll">
-        <dl class="stats" id="stats"></dl>
-
         <section class="section" aria-labelledby="h-mapa">
           <h2 class="section__title" id="h-mapa">Na mapě</h2>
           <div class="legend" id="legend"></div>
         </section>
 
-        <section class="section reveal" aria-labelledby="h-historie">
-          <h2 class="section__title" id="h-historie">Historie</h2>
-          <ol class="timeline" id="timeline"></ol>
+        <!-- Zbalené sekcie: obsah sa ukáže po kliknutí na nadpis -->
+        <section class="section fold">
+          <h2 class="section__title">
+            <button type="button" class="fold__btn" aria-expanded="false" aria-controls="fold-historie">
+              Historie<span class="fold__chev" aria-hidden="true"></span>
+            </button>
+          </h2>
+          <div class="fold__body" id="fold-historie" inert>
+            <div class="fold__inner">
+              <ol class="timeline" id="timeline"></ol>
+            </div>
+          </div>
         </section>
 
-        <section class="section reveal" aria-labelledby="h-foto">
-          <h2 class="section__title" id="h-foto">Fotky</h2>
-          <div class="gallery" id="gallery"></div>
+        <section class="section fold">
+          <h2 class="section__title">
+            <button type="button" class="fold__btn" aria-expanded="false" aria-controls="fold-foto">
+              Fotky<span class="fold__chev" aria-hidden="true"></span>
+            </button>
+          </h2>
+          <div class="fold__body" id="fold-foto" inert>
+            <div class="fold__inner">
+              <div class="gallery" id="gallery"></div>
+            </div>
+          </div>
         </section>
 
-        <footer class="section section--footer reveal">
-          <h2 class="section__title">Autoři</h2>
-          <ul class="team" id="team"></ul>
-          <p class="small muted" id="project"></p>
-          <details class="sources">
-            <summary>Zdroje dat</summary>
-            <ul id="sources"></ul>
-          </details>
+        <footer class="section fold">
+          <h2 class="section__title">
+            <button type="button" class="fold__btn" aria-expanded="false" aria-controls="fold-autori">
+              Autoři<span class="fold__chev" aria-hidden="true"></span>
+            </button>
+          </h2>
+          <div class="fold__body" id="fold-autori" inert>
+            <div class="fold__inner">
+              <ul class="team" id="team"></ul>
+              <p class="small muted" id="project"></p>
+              <details class="sources">
+                <summary>Zdroje dat</summary>
+                <ul id="sources"></ul>
+              </details>
+            </div>
+          </div>
         </footer>
       </div>
     </aside>

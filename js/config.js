@@ -4,24 +4,19 @@
  */
 window.APP_CONFIG = {
   title: 'Holický les',
-  meta: 'Olomouc · rekreační les',
-
-  // Čísla v hlavičke panelu (animované odpočítanie pri načítaní)
-  stats: [
-    { value: 33, unit: 'ha', label: 'rozloha' },
-    { value: 72000, label: 'vysazených stromů' },
-    { value: 2.2, decimals: 1, unit: 'km', label: 'cyklostezek' },
-  ],
+  meta: 'Olomouc',
 
   map: {
     // Rozsah vlastného ortofota (dlaždice z Agisoftu dorovnané na ortofoto ČÚZK, zoom 14–21)
     orthoBounds: [[49.56565, 17.27933], [49.57072, 17.28944]],
     // Výrez po načítaní = celý Holický les (data/les.geojson)
-    viewBounds: [[49.56558, 17.27922], [49.57108, 17.28942]],
-    // Úvodný prelet zo stredu Olomouca nad les
-    intro: { center: [49.5885, 17.2640], zoom: 13 },
-    minZoom: 8,
+    viewBounds: [[49.56549, 17.27917], [49.57115, 17.28962]],
+    // Úvodné priblíženie nad les začína na najmenšom povolenom zoome
+    minZoom: 14,
     maxZoom: 22,
+    // Obrys lesa, ktorý musí ostať na obrazovke, a o koľko px od jej okraja (les sa nedá stratiť z dohľadu)
+    forest: 'data/les.geojson',
+    keepVisible: 80,
   },
 
   // Podkladové mapy. Esri World Imagery je v Česku ortofoto ČÚZK (snímek 27. 4. 2024).
@@ -43,7 +38,7 @@ window.APP_CONFIG = {
     },
   },
 
-  // Naše ortofoto z dronu: zobrazuje sa v režime Porovnat (posuvník proti ortofotu Esri)
+  // Naše ortofoto z dronu: vždy navrchu nad podkladom, pri Porovnat len vpravo od posuvníka
   ortho: {
     url: 'tiles/ortofoto/{z}/{x}/{y}.webp',
     index: 'tiles/ortofoto/index.json',   // zoznam existujúcich dlaždíc, aby sa nepýtali chýbajúce (404)
@@ -53,7 +48,7 @@ window.APP_CONFIG = {
       attribution: 'Ortofoto z dronu: tým projektu, 8. 11. 2026',
     },
     labelLeft: 'Esri · 27. 4. 2024',
-    labelRight: 'Náš dron · 8. 11. 2026',
+    labelRight: 'Dron · 8. 11. 2026',
   },
 
   // Body z vlastného zberu. Dve skupiny značiek: pamětihodnosti (kruh) a vybavení (štvorec).
@@ -148,19 +143,19 @@ window.APP_CONFIG = {
 
   // Časová os. `misto` = id bodu v data/objekty.geojson, `vrstva` = id vrstvy, `porovnat` = zapne posuvník
   timeline: [
-    { rok: '2008', text: 'Místní obyvatelé sepsali petici za rekreační les.' },
-    { rok: '2009', text: 'Vzniklo občanské sdružení, dnešní Spolek pro Holický les.' },
-    { rok: '2013', text: 'Na 33 ha bylo vysazeno 72 000 listnatých stromů.' },
-    { rok: '2014', text: 'Přibyl restaurovaný kamenný kříž z roku 1877.', misto: 'kriz' },
-    { rok: '2016', text: 'Ke kříži byly vysazeny tři pamětní lípy.' },
-    { rok: '2018', text: 'Otevřena cyklostezka Holice – Nový Svět.', vrstva: 'cyklostezka' },
-    { rok: '2018', text: 'Vysazen Strom Olgy Havlové a Strom svobody.', misto: 'pamatny-strom' },
-    { rok: '2021', text: 'Sedm laviček a dvě cykloodpočívadla.' },
-    { rok: '2022', text: 'Stezky se prodloužily o 526 m.' },
-    { rok: '2023', text: 'Otevřeno dětské hřiště Stromověže.', misto: 'hriste' },
-    { rok: '2024', text: 'Při povodni byl les částečně pod vodou.', vrstva: 'rozliv-q20', akce: 'Rozliv Q20' },
-    { rok: '2026', text: 'Snímkování lesa dronem pro tento projekt.', porovnat: true, akce: 'Porovnat' },
-    { rok: 'Plány', text: 'Workoutové hřiště, in-line okruh a další cyklostezky.', vrstva: 'cyklostezka-plan', budoucnost: true },
+    { rok: '2008', text: 'Místní obyvatelé sepsali petici za rekreační les' },
+    { rok: '2009', text: 'Vzniklo občanské sdružení, dnešní Spolek pro Holický les' },
+    { rok: '2013', text: 'Na 33 ha bylo vysazeno 72 000 listnatých stromů' },
+    { rok: '2014', text: 'Přibyl restaurovaný kamenný kříž z roku 1877', misto: 'kriz' },
+    { rok: '2016', text: 'Ke kříži byly vysazeny tři pamětní lípy' },
+    { rok: '2018', text: 'Otevřena cyklostezka Holice – Nový Svět', vrstva: 'cyklostezka' },
+    { rok: '2018', text: 'Vysazen Strom Olgy Havlové a Strom svobody', misto: 'pamatny-strom' },
+    { rok: '2021', text: 'Sedm laviček a dvě cykloodpočívadla' },
+    { rok: '2022', text: 'Stezky se prodloužily o 526 m' },
+    { rok: '2023', text: 'Otevřeno dětské hřiště Stromověže', misto: 'hriste' },
+    { rok: '2024', text: 'Při povodni byl les částečně pod vodou', vrstva: 'rozliv-q20', akce: 'Rozliv Q20' },
+    { rok: '2026', text: 'Snímkování lesa dronem pro tento projekt', porovnat: true, akce: 'Porovnat' },
+    { rok: 'Plány', text: 'Workoutové hřiště, in-line okruh a další cyklostezky', budoucnost: true },
   ],
 
   // Fotky: jedna na místo. Súbory v img/foto/ (1600 px) a img/foto/nahled/ (480 px)

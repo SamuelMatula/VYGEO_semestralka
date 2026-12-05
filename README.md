@@ -7,12 +7,13 @@ Holický les je rekreační les na jihu Olomouce mezi Holicemi, Novými Sady a N
 ## Co aplikace umí
 
 - jedna stránka: mapa přes celou obrazovku a plovoucí panel (na mobilu vysouvací list),
-- podkladové mapy Ortofoto (Esri World Imagery, v Česku snímek ČÚZK z 27. 4. 2024) a Mapa (OpenStreetMap),
-- režim **Porovnat**: posuvník mezi ortofotem Esri a naším ortofotem z dronu (8. 11. 2026),
+- podkladové mapy Ortofoto (Esri World Imagery, v Česku snímek ČÚZK z 27. 4. 2024) a Mapa (OpenStreetMap); naše ortofoto z dronu (8. 11. 2026) je v obou režimech vždy navrchu, podklad tvoří jen okolí,
+- režim **Porovnat**: posuvník, vlevo ortofoto Esri, vpravo naše ortofoto z dronu,
 - body z vlastního sběru ve dvou skupinách značek: pamětihodnosti (kříž, památný strom) a vybavení (přístřešky, hřiště), popup s jednou fotkou,
 - stávající cyklostezka (vektorizace z našeho ortofota), plánovaná cyklostezka a in-line okruh a hranice lesa,
 - cizí tematická data: modelový rozliv dvacetileté vody Q20 (Statutární město Olomouc, 10/2023),
-- časová osa s odkazy do mapy, fotky (jedna na místo), autoři a zdroje,
+- časová osa s odkazy do mapy, fotky (jedna na místo), autoři a zdroje; sekce Historie, Fotky a Autoři jsou sbalené,
+- mapu nejde oddálit ani posunout tak, aby les zmizel z obrazovky,
 - animace: úvodní přelet nad les, přelet na bod s popupem, zvýraznění značek z legendy, plynulé zapínání vrstev.
 
 ## Technologie
@@ -55,7 +56,7 @@ a otevřete <http://localhost:8000>.
 | `objekty.geojson` | body: kříž, přístřešky, památný strom, hřiště (`nazev`, `typ`, `popis`, `foto`) | GPS z terénu (skupina) |
 | `cyklostezka.geojson` | stávající cyklostezky (`usek`, `delka_m`) | vektorizace z našeho ortofota, konce napojené podle ortofota ČÚZK |
 | `cyklostezka_plan.geojson` | plánovaná cyklostezka a in-line okruh (`delka_m`) | mapa na informační tabuli v lese (foto IMG_8966) přenesená na ortofoto, orientační |
-| `les.geojson` | hranice Holického lesa (`plocha_ha`) | mapa na tabuli, vedená po silnicích, polní cestě a železnici na ortofotu |
+| `les.geojson` | hranice Holického lesa (`plocha_ha`, asi 34 ha; v textech se uvádí 33 ha) | vektorizace po vnitřních okrajích okolních cest (silnice na západě a jihu, polní cesta na severu, cesta u železnice na východě) z ortofota ČÚZK, odsazeno asi 0,6 m dovnitř |
 | `rozliv_q20.geojson` | modelový rozliv dvacetileté vody (Q20), 10/2023 | Statutární město Olomouc |
 
 ### Poznámka k ortofotu

@@ -31,35 +31,35 @@
     minZoom: cfg.map.minZoom,
     maxZoom: cfg.map.maxZoom,
     zoomSnap: 0.5,
+    maxBoundsViscosity: 1,
   });
   L.control.attribution({
     position: 'bottomright',
     prefix: '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>',
   }).addTo(map);
   L.control.scale({ position: 'bottomright', imperial: false, maxWidth: 90 }).addTo(map);
-  L.control.zoom({ position: 'topright', zoomInTitle: 'Přiblížit', zoomOutTitle: 'Oddálit' }).addTo(map);
 
-  var ToolBar = L.Control.extend({
+  // Vpravo hore: domov (celý les) a pod ním +/−
+  var HomeControl = L.Control.extend({
     options: { position: 'topright' },
     onAdd: function () {
       var bar = L.DomUtil.create('div', 'leaflet-bar tool-bar');
-      [['home', 'Celý les', goHome], ['locate', 'Moje poloha', locate]].forEach(function (b) {
-        var btn = L.DomUtil.create('button', 'tool-bar__btn', bar);
-        btn.type = 'button';
-        btn.title = b[1];
-        btn.setAttribute('aria-label', b[1]);
-        btn.innerHTML = icon(b[0]);
-        L.DomEvent.on(btn, 'click', b[2]);
-      });
+      var btn = L.DomUtil.create('button', 'tool-bar__btn', bar);
+      btn.type = 'button';
+      btn.title = 'Celý les';
+      btn.setAttribute('aria-label', 'Celý les');
+      btn.innerHTML = icon('home');
+      L.DomEvent.on(btn, 'click', goHome);
       L.DomEvent.disableClickPropagation(bar);
       return bar;
     },
   });
-  new ToolBar().addTo(map);
+  new HomeControl().addTo(map);
+  L.control.zoom({ position: 'topright', zoomInTitle: 'Přiblížit', zoomOutTitle: 'Oddálit' }).addTo(map);
 
   // Body sa pri malom priblížení skrývajú (prekrývali by sa)
   map.on('zoomend', function () {
-    map.getContainer().classList.toggle('zoom-low', map.getZoom() < 14);
+    map.getContainer().classList.toggle('zoom-low', map.getZoom() < 15);
   });
 
   /* ---------- Viditeľná časť mapy (bez panelu a ovládacích prvkov) ---------- */
@@ -84,6 +84,92 @@
       paddingTopLeft: [r.left + e, r.top + e],
       paddingBottomRight: [s.x - r.right + e, s.y - r.bottom + e],
     };
+  }
+
+  // Stred mapy, ktorý nezakrýva panel (na mobile spodný list)
+  function freeCenter() {
+    var size = map.getSize();
+    var left = 0;
+    var bottom = size.y;
+    if (mqMobile.matches) bottom = size.y - peekHeight();
+    else if (!app.classList.contains('is-collapsed')) left = panel.offsetLeft + panel.offsetWidth;
+    return L.point((left + size.x) / 2, bottom / 2);
+  }
+
+  /* ---------- Les musí ostať na dohľad ----------
+     Mapa sa dá posunúť len tak, aby z lesa ostalo vo voľnej časti obrazovky aspoň `keepVisible` px.
+     Hranice posunu závisia od zoomu, preto sa prepočítajú po každej zmene zoomu a veľkosti. */
+  var forestBounds = viewBounds;
+  function updateMaxBounds() {
+    var z = map.getZoom();
+    if (z == null || isNaN(z)) return;
+    var size = map.getSize();
+    var r = visibleRect();
+    var nw = map.project(forestBounds.getNorthWest(), z);
+    var se = map.project(forestBounds.getSouthEast(), z);
+    var keep = cfg.map.keepVisible || 80;
+    var mx = Math.min(keep, (se.x - nw.x) / 2);
+    var my = Math.min(keep, (se.y - nw.y) / 2);
+    var p0 = L.point(nw.x - r.right + mx, nw.y - r.bottom + my);
+    var p1 = L.point(se.x + size.x - r.left - mx, se.y + size.y - r.top - my);
+    map.setMaxBounds(L.latLngBounds(map.unproject(p0, z), map.unproject(p1, z)));
+  }
+  map.on('zoomend', updateMaxBounds);
+
+  /* Pri veľkom priblížení obdĺžnik lesa nestačí (v jeho rohoch les nie je), preto sa po každom
+     pohybe kontroluje aj samotný obrys: ak nezasahuje aspoň `keepVisible` px do voľnej časti
+     obrazovky, mapa sa posunie o najkratší kus späť k lesu. */
+  var forestRing = null;
+  fetchJson(cfg.map.forest).then(function (data) {
+    forestRing = data.features[0].geometry.coordinates[0].map(function (c) { return L.latLng(c[1], c[0]); });
+    keepForestInView();
+  }).catch(function () { forestRing = null; });
+
+  function keepForestInView() {
+    // Počas animácie (prelet, posun späť do hraníc) sa kontroluje až na jej konci
+    if (!forestRing || map._animatingZoom || (map._panAnim && map._panAnim._inProgress)) return;
+    var r = visibleRect();
+    var keep = cfg.map.keepVisible || 80;
+    var kx = Math.min(keep, (r.right - r.left) / 3);
+    var ky = Math.min(keep, (r.bottom - r.top) / 3);
+    var inner = L.bounds([r.left + kx, r.top + ky], [r.right - kx, r.bottom - ky]);
+    var pts = forestRing.map(function (ll) { return map.latLngToContainerPoint(ll); });
+    var i, a, b;
+    for (i = 0; i < pts.length - 1; i++) {
+      if (L.LineUtil.clipSegment(pts[i], pts[i + 1], inner, false, false)) return;
+    }
+    if (pointInRing(inner.getCenter(), pts)) return;
+    // Najbližší bod obrysu k voľnej časti: koniec hrany alebo priemet rohu obdĺžnika na hranu
+    var corners = [inner.min, inner.max, L.point(inner.min.x, inner.max.y), L.point(inner.max.x, inner.min.y)];
+    var best = null;
+    var bestD = Infinity;
+    var test = function (p) {
+      var d = p.distanceTo(clampPoint(p, inner));
+      if (d < bestD) { bestD = d; best = p; }
+    };
+    for (i = 0; i < pts.length - 1; i++) {
+      a = pts[i];
+      b = pts[i + 1];
+      test(a);
+      corners.forEach(function (c) { test(L.LineUtil.closestPointOnSegment(c, a, b)); });
+    }
+    if (!best || bestD < 1) return;
+    map.panBy(best.subtract(clampPoint(best, inner)), { duration: reduceMotion ? 0 : 0.35 });
+  }
+  map.on('moveend', keepForestInView);
+
+  function clampPoint(p, bounds) {
+    return L.point(Math.max(bounds.min.x, Math.min(bounds.max.x, p.x)), Math.max(bounds.min.y, Math.min(bounds.max.y, p.y)));
+  }
+
+  function pointInRing(p, ring) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var a = ring[i];
+      var b = ring[j];
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
   }
 
   function updatePopupPadding() {
@@ -325,12 +411,10 @@
     });
   }
 
-  // Prelet na bod tak, aby bod bol v strede voľnej časti mapy a nad ním bolo miesto na popup
+  // Prelet na bod tak, aby bod bol v strede voľnej časti mapy (popup sa otvorí nad ním)
   function flyToPoint(latlng, zoom, done) {
-    var r = visibleRect();
     var size = map.getSize();
-    var target = L.point((r.left + r.right) / 2, r.top + (r.bottom - r.top) * 0.74);
-    var offset = target.subtract(size.divideBy(2));
+    var offset = freeCenter().subtract(size.divideBy(2));
     var center = map.unproject(map.project(latlng, zoom).subtract(offset), zoom);
     var finished = false;
     var finish = function () {
@@ -348,7 +432,7 @@
     setTimeout(finish, 1500);
   }
 
-  /* ---------- Porovnanie ortofot (posuvník) ---------- */
+  /* ---------- Naše ortofoto (vždy navrchu) a porovnanie s Esri (posuvník) ---------- */
   var compare = (function () {
     var pane = map.createPane('orthoPane');
     pane.style.zIndex = 250;
@@ -376,6 +460,8 @@
       bounds: orthoBounds,
       maxZoom: cfg.map.maxZoom,
     }, cfg.ortho.options));
+    // dlaždice sa začnú pýtať až keď je známy zoznam existujúcich
+    indexReady.then(function () { layer.addTo(map); });
 
     var mapEl = map.getContainer();
     var ui = L.DomUtil.create('div', 'compare', mapEl);
@@ -409,7 +495,7 @@
       var nw = map.containerPointToLayerPoint([0, 0]);
       var se = map.containerPointToLayerPoint(size);
       var cut = map.containerPointToLayerPoint([x, 0]).x;
-      // vľavo ortofoto Esri, vpravo naše ortofoto
+      // vľavo ortofoto Esri, vpravo naše ortofoto z dronu
       pane.style.clip = 'rect(' + nw.y + 'px, ' + se.x + 'px, ' + se.y + 'px, ' + cut + 'px)';
       line.style.transform = 'translateX(' + x + 'px)';
       var r = visibleRect();
@@ -471,7 +557,6 @@
         active = true;
         revealData();
         map.closePopup();
-        indexReady.then(function () { if (active) layer.addTo(map); });
         ui.classList.add('is-on');
         if (!map.getBounds().intersects(orthoBounds) || map.getZoom() < 15) {
           map.flyToBounds(viewBounds, L.extend(viewPadding(), { duration: reduceMotion ? 0 : 0.8 }));
@@ -481,7 +566,8 @@
         if (reduceMotion) {
           setX(target);
         } else {
-          x = map.getSize().x - 24;
+          // ortofoto Esri sa vysunie zľava až po stred
+          x = clampX(r.left);
           update();
           setTimeout(function () { animateTo(target); }, 150);
         }
@@ -490,24 +576,13 @@
         if (!active) return;
         active = false;
         cancelAnimationFrame(raf);
-        map.removeLayer(layer);
         ui.classList.remove('is-on');
         update();
       },
     };
   })();
 
-  /* ---------- Panel: čísla, legenda, časová os, fotky, autori ---------- */
-  var statsEl = document.getElementById('stats');
-  (cfg.stats || []).forEach(function (s, i) {
-    var div = document.createElement('div');
-    div.className = 'stat';
-    div.innerHTML = '<dt>' + esc(s.label) + '</dt><dd><span class="stat__num">' + fmt(s.value, s.decimals) +
-      '</span>' + (s.unit ? '<small>' + esc(s.unit) + '</small>' : '') + '</dd>';
-    statsEl.appendChild(div);
-    if (!reduceMotion) countUp(div.querySelector('.stat__num'), s.value, s.decimals || 0, 200 + i * 120);
-  });
-
+  /* ---------- Panel: legenda, časová os, fotky, autori ---------- */
   // Legenda: body (odkazy na mapu) a vrstvy (prepínače)
   var legend = document.getElementById('legend');
   cfg.poi.groups.forEach(function (g) {
@@ -588,6 +663,7 @@
     var li = document.createElement('li');
     li.className = 'tl' + (item.budoucnost ? ' tl--future' : '') + (item.rok === prevYear ? ' tl--same' : '') +
       (linked ? ' tl--linked' : '');
+    li.style.setProperty('--i', timeline.children.length);
     li.innerHTML = '<span class="tl__year">' + esc(item.rok) + '</span><span class="tl__dot" aria-hidden="true"></span>' +
       '<div class="tl__body"><p class="tl__text">' + esc(item.text) + '</p></div>';
     if (linked) {
@@ -618,6 +694,7 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'gallery__item';
+    btn.style.setProperty('--i', i);
     btn.setAttribute('aria-label', 'Zvětšit fotografii: ' + item.caption);
     btn.innerHTML = '<img src="' + esc(item.thumb) + '" srcset="' + esc(item.thumb) + ' 480w, ' + esc(item.src) + ' 1600w" ' +
       'sizes="' + (i === 0 ? '320px' : '160px') + '" alt="" loading="lazy">' +
@@ -636,8 +713,9 @@
 
   // Autori a zdroje
   var team = document.getElementById('team');
-  (cfg.team || []).forEach(function (name) {
+  (cfg.team || []).forEach(function (name, i) {
     var li = document.createElement('li');
+    li.style.setProperty('--i', i);
     li.textContent = name;
     team.appendChild(li);
   });
@@ -651,20 +729,28 @@
     sources.appendChild(li);
   });
 
-  // Sekcie panelu sa plynulo objavia pri rolovaní
-  var reveals = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && !reduceMotion) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        en.target.classList.add('is-visible');
-        io.unobserve(en.target);
-      });
-    }, { root: panelScroll, threshold: 0.08 });
-    Array.prototype.forEach.call(reveals, function (n) { io.observe(n); });
-  } else {
-    Array.prototype.forEach.call(reveals, function (n) { n.classList.add('is-visible'); });
-  }
+  // Historie, Fotky a Autoři sú zbalené, rozbalia sa kliknutím na nadpis
+  Array.prototype.forEach.call(document.querySelectorAll('.fold'), function (sec) {
+    var btn = sec.querySelector('.fold__btn');
+    var body = sec.querySelector('.fold__body');
+    var timer = null;
+    btn.addEventListener('click', function () {
+      var open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      sec.classList.toggle('is-open', open);
+      if (open) body.removeAttribute('inert');
+      else body.setAttribute('inert', '');
+      clearTimeout(timer);
+      if (!open) return;
+      // po rozbalení dorolovať, aby bol obsah vidno (nadpis ostane hore)
+      timer = setTimeout(function () {
+        var box = panelScroll.getBoundingClientRect();
+        var r = sec.getBoundingClientRect();
+        var over = r.bottom - box.bottom + 12;
+        if (over > 0) panelScroll.scrollBy({ top: Math.min(over, r.top - box.top - 4), behavior: reduceMotion ? 'auto' : 'smooth' });
+      }, reduceMotion ? 0 : 430);
+    });
+  });
 
   /* ---------- Lightbox ---------- */
   var lightbox = (function () {
@@ -762,7 +848,7 @@
 
   function measurePeek() {
     if (!mqMobile.matches) return;
-    var h = statsEl.offsetTop + statsEl.offsetHeight + 16;
+    var h = head.offsetTop + head.offsetHeight + 14;
     app.style.setProperty('--peek', Math.round(h) + 'px');
   }
 
@@ -824,6 +910,8 @@
       map.invalidateSize();
       compare.update();
       updatePopupPadding();
+      updateMaxBounds();
+      keepForestInView();
     }, 460);
   }
 
@@ -841,6 +929,7 @@
     moveThumb();
     updatePopupPadding();
   });
+  map.on('resize', updateMaxBounds);
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(function () { measurePeek(); moveThumb(); });
   }
@@ -858,26 +947,17 @@
     map.flyToBounds(viewBounds, L.extend(viewPadding(), { duration: reduceMotion ? 0 : 1 }));
   }
 
-  // Poloha používateľa
-  var locationLayer = L.layerGroup().addTo(map);
-  function locate() { map.locate({ setView: false, enableHighAccuracy: true }); }
-  map.on('locationfound', function (e) {
-    locationLayer.clearLayers();
-    L.circle(e.latlng, { radius: e.accuracy, className: 'loc-accuracy', interactive: false }).addTo(locationLayer);
-    L.circleMarker(e.latlng, { radius: 7, className: 'loc-dot', interactive: false }).addTo(locationLayer);
-    map.flyTo(e.latlng, Math.max(map.getZoom(), 17), { duration: reduceMotion ? 0 : 1 });
-  });
-  map.on('locationerror', function () { toast('Polohu se nepodařilo zjistit.'); });
-
   measurePeek();
   updatePopupPadding();
   setMode('ortofoto');
 
   if (reduceMotion) {
     map.fitBounds(viewBounds, viewPadding());
+    updateMaxBounds();
     revealData();
   } else {
-    map.setView(cfg.map.intro.center, cfg.map.intro.zoom, { animate: false });
+    map.setView(viewBounds.getCenter(), cfg.map.minZoom, { animate: false });
+    updateMaxBounds();
     var started = false;
     var go = function () {
       if (started) return;
@@ -889,7 +969,7 @@
     bases.ortofoto.once('load', function () { setTimeout(go, 300); });
     setTimeout(go, 1600);
   }
-  map.getContainer().classList.toggle('zoom-low', map.getZoom() < 14);
+  map.getContainer().classList.toggle('zoom-low', map.getZoom() < 15);
 
   /* ---------- Pomocné funkcie ---------- */
   function cardHtml(o) {
@@ -930,24 +1010,6 @@
     });
   }
 
-  function fmt(v, d) {
-    return Number(v).toLocaleString('cs-CZ', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
-  }
-
-  function countUp(el, to, d, delay) {
-    var t0 = null;
-    el.textContent = fmt(0, d);
-    setTimeout(function () {
-      var step = function (t) {
-        if (!t0) t0 = t;
-        var k = Math.min(1, (t - t0) / 1400);
-        el.textContent = fmt(to * (1 - Math.pow(1 - k, 3)), d);
-        if (k < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    }, delay || 0);
-  }
-
   function setText(id, text) {
     var el = document.getElementById(id);
     if (el && text) el.textContent = text;
@@ -971,7 +1033,6 @@
   function icon(name) {
     var paths = {
       home: '<path d="M4 11 12 4.5 20 11"/><path d="M6.5 9.5V19h11V9.5"/>',
-      locate: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/>',
       compare: '<path d="M12 3v18"/><path d="m7 9-3 3 3 3M17 9l3 3-3 3"/>',
       drag: '<path d="m9 7-5 5 5 5M15 7l5 5-5 5"/>',
       pin: '<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',

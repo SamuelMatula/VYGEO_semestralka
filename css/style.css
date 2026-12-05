@@ -32,6 +32,7 @@
   --violet: #6d19e0;         /* cyklostezka */
   --yellow: #ead94f;
   --water: #2f80c8;          /* rozliv Q20 */
+  --alert: #e3262b;          /* blikanie vybraného bodu */
   --radius: 18px;
   --shadow: 0 12px 32px rgba(17, 28, 21, 0.14), 0 2px 6px rgba(17, 28, 21, 0.08);
   --shadow-sm: 0 2px 8px rgba(17, 28, 21, 0.18);
@@ -187,52 +188,16 @@ button svg {
 
 .icon-btn:hover { background: var(--bg-soft); color: var(--ink); }
 
-/* ---------- Čísla ---------- */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 8px 0 0;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  padding: 10px 12px 9px;
-  background: var(--bg-soft);
-  border-radius: 12px;
-}
-
-.stat dd {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.stat dd small {
-  margin-left: 3px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-.stat dt {
-  margin-top: 2px;
-  font-size: 11.5px;
-  line-height: 1.3;
-  color: var(--muted);
-}
-
 /* ---------- Sekcie ---------- */
 .section {
   margin-top: 22px;
   padding-top: 20px;
   border-top: 1px solid var(--line);
+}
+
+.panel__scroll > .section:first-child {
+  margin-top: 6px;
+  padding-top: 18px;
 }
 
 .section__title {
@@ -247,15 +212,71 @@ button svg {
 .small { font-size: 12px; }
 .muted { color: var(--muted); }
 
-.js .reveal {
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
+/* Zbaliteľné sekcie (Historie, Fotky, Autoři) */
+.fold {
+  padding-top: 0;
 }
 
-.js .reveal.is-visible {
-  opacity: 1;
-  transform: none;
+.fold + .fold { margin-top: 0; }
+.fold .section__title { margin: 0; }
+
+.fold__btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 15px 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.fold__btn:hover,
+.fold.is-open .fold__btn { color: var(--ink); }
+
+.fold__chev {
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.3s var(--ease);
+}
+
+.fold.is-open .fold__chev { transform: translateY(2px) rotate(225deg); }
+
+.fold__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.42s var(--ease);
+}
+
+.fold.is-open .fold__body { grid-template-rows: 1fr; }
+
+.fold__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fold__inner > :last-child { margin-bottom: 20px; }
+
+/* Obsah rozbalenej sekcie sa postupne vysunie */
+.fold.is-open .tl,
+.fold.is-open .gallery__item,
+.fold.is-open .team li {
+  animation: rise 0.5s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 35ms + 60ms);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
 }
 
 /* ---------- Legenda ---------- */
@@ -485,21 +506,19 @@ button svg {
 
 .poi-marker.is-active .mk { transform: scale(1.25); }
 
+/* Vybraný bod bliká červeným kruhom (dobre viditeľný na ortofote aj mape) */
 .poi-marker.is-active .mk::after,
 .poi-marker.is-pulse .mk::after {
   content: '';
   position: absolute;
-  inset: -7px;
-  border: 2px solid var(--green);
+  inset: -8px;
+  border: 3px solid var(--alert);
   border-radius: 50%;
-  animation: ring 1.5s ease-out infinite;
+  animation: ring 1.4s ease-out infinite;
   pointer-events: none;
 }
 
-.poi-marker .mk--square::after {
-  border-color: var(--ink) !important;
-  border-radius: 13px !important;
-}
+.poi-marker .mk--square::after { border-radius: 14px; }
 
 .map.zoom-low .poi-marker {
   opacity: 0;
@@ -878,7 +897,7 @@ button svg {
 .card__media {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   padding: 0;
   background: var(--bg-soft);
@@ -945,10 +964,6 @@ button svg {
 }
 
 .leaflet-tooltip-top.poi-tip::before { border-top-color: var(--ink); }
-
-/* Poloha používateľa */
-.loc-accuracy { fill: var(--water); fill-opacity: 0.12; stroke: var(--water); stroke-opacity: 0.4; stroke-width: 1; }
-.loc-dot { fill: var(--water); fill-opacity: 1; stroke: #fff; stroke-width: 3; }
 
 /* ---------- Porovnanie ortofot ---------- */
 .compare {
