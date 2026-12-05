@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mapová aplikace – VYGEO 2026</title>
+  <meta name="description" content="Mapová aplikace s vlastním ortofotem z dronu. Semestrální projekt předmětu Vývoj geoaplikací, KGI UP Olomouc.">
+  <link rel="stylesheet" href="lib/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="panel" id="panel" aria-label="Informační panel">
+      <header class="panel__header">
+        <p class="panel__eyebrow" id="app-eyebrow"></p>
+        <h1 class="panel__title" id="app-title"></h1>
+        <p class="panel__subtitle" id="app-subtitle"></p>
+      </header>
+
+      <nav class="tabs" role="tablist" aria-label="Obsah panelu">
+        <button type="button" class="tabs__btn is-active" data-tab="misto" role="tab" aria-selected="true">O místě</button>
+        <button type="button" class="tabs__btn" data-tab="vrstvy" role="tab" aria-selected="false">Vrstvy</button>
+        <button type="button" class="tabs__btn" data-tab="projekt" role="tab" aria-selected="false">O projektu</button>
+      </nav>
+
+      <div class="panel__body">
+        <section class="tab" id="tab-misto" role="tabpanel">
+          <p class="placeholder">Sem doplníme texty o lokalitě z podkladů skupiny.</p>
+        </section>
+
+        <section class="tab" id="tab-vrstvy" role="tabpanel" hidden>
+          <h2 class="section-title">Podkladová mapa</h2>
+          <div class="layer-list" id="base-layers"></div>
+          <h2 class="section-title">Vrstvy</h2>
+          <div class="layer-list" id="overlay-layers"></div>
+          <p class="hint">Tlačítkem <strong>Porovnat</strong> v mapě zobrazíte posuvník mezi naším ortofotem z dronu a ortofotem ČÚZK.</p>
+        </section>
+
+        <section class="tab" id="tab-projekt" role="tabpanel" hidden>
+          <h2 class="section-title">O projektu</h2>
+          <p>Semestrální projekt předmětu Vývoj geoaplikací, Katedra geoinformatiky, Univerzita Palackého v Olomouci.</p>
+          <h2 class="section-title">Autoři</h2>
+          <ul class="plain-list" id="team"></ul>
+          <h2 class="section-title">Zdroje dat</h2>
+          <ul class="plain-list" id="sources"></ul>
+        </section>
+      </div>
+    </aside>
+
+    <button type="button" class="panel-toggle" id="panel-toggle" aria-controls="panel" aria-expanded="true" title="Skrýt panel">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+
+    <main class="map" id="map" aria-label="Mapa"></main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="lib/leaflet/leaflet.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
