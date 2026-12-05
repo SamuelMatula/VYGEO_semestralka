@@ -1,72 +1,129 @@
-# Semestrálna práca – Vývoj geoaplikácií (VYGEO), téma drony
+# Semestrálna práca VYGEO – zadanie a požiadavky
 
-Zdroj: prezentácia `02_semestralka_drony.pptx` (KGI UP Olomouc). Poznámky spísané 5. 12. 2026.
+Zdroj: prezentácia `02_semestralka_drony.pptx` (KGI UP Olomouc, 16 slajdov, podľa metadát autor R. Netek, posledná úprava 26. 11. 2026).
+Poznámky pre rečníka prezentácia nemá, takže všetko nižšie je z textu slajdov, obrázkov a odkazov. Spísané 5. 12. 2026.
 
-## Zadanie
+Ďalšie dokumenty:
+- [vzory.md](vzory.md) – rozbor prác z minulých rokov (overené v prehliadači)
+- [data.md](data.md) – aké dáta a v akom formáte potrebujeme na web
 
-**Vytvorenie mapovej aplikácie** na ľubovoľnú tému, s kompletným praktickým workflow vývoja.
+## Zadanie v skratke (slajdy 1–3)
 
-- Vlastný a jednotný vizuálny štýl (dizajn, ikony).
-- Reálna téma, reálne miesto, reálne vlastné dáta.
-- Výstup: **reálna geoaplikácia online + GitHub**.
+- **Vytvorenie mapovej aplikácie**, téma ľubovoľná.
+- **Kompletné praktické workflow** vývoja aplikácie, od zadania po realizáciu.
+- **Vlastný a jednotný vizuálny štýl** (dizajn, ikony).
+- Výstupy: **reálna téma, reálne miesto, reálne vlastné dáta, reálna geoaplikácia online, GitHub**.
 
-### Požiadavky na dáta (všetky 4 typy)
+## Požiadavky na dáta – musia byť splnené všetky štyri
 
-| Typ | Príklad zo zadania |
-|---|---|
-| Vlastné podkladové dáta | vlastné ortofoto z dronu |
-| Vlastné tematické dáta | body, línie, polygóny z GPS (napr. priebeh hraníc) |
-| Podkladové dáta z cudzích služieb | ZM, mapy.cz |
-| Tematické dáta z cudzích služieb | open data |
+| # | Typ dát | Čo hovorí zadanie | Ako to splníme na webe (návrh) |
+|---|---|---|---|
+| 1 | Vlastné podkladové | vlastné ortofoto | ortomozaika z dronu ako XYZ dlaždice |
+| 2 | Vlastné tematické | body, línie, polygóny z GPS (napr. priebeh hraníc) | GeoJSON vrstvy s vlastným štýlom, legendou a popupmi |
+| 3 | Podkladové z cudzích služieb | napr. ZM alebo mapy.cz | ČÚZK ZTM (bez API kľúča) + Mapy.com (s kľúčom) |
+| 4 | Tematické z cudzích zdrojov | napr. open data | aspoň jedna open data vrstva so zdrojom a licenciou |
 
-### Povinné kroky (od zadania po realizáciu)
+## Povinné kroky workflow (slajd 2)
 
 1. Vízia – výber témy, lokality, technológie
 2. Predletová príprava
 3. Terénny zber dát
-4. Spracovanie dát (napr. Agisoft Metashape)
-5. Špecifikácia – technológia (web/mobil), cieľová skupina, analýza potrieb a trhu
+4. Spracovanie dát
+5. Špecifikácia – technológia (webová, mobilná), cieľová skupina, analýza potrieb a trhu
 6. Návrh dizajnu
 7. Vlastný vývoj aplikácie
 8. Otestovanie
 9. Prezentácia
 
-### Lietanie s dronom (pre zber dát)
+Web (moja časť) sa týka hlavne krokov 5–9. Čo by sme mali mať na konci ako doklad (môj návrh, v zadaní to takto rozpísané nie je):
 
-- Registrácia dronu (štítok KGI), oprávnenie pilota A1–A3 (online výcvik ÚCL + test 40 otázok, min. 30 správne).
-- Otvorená kategória: < 25 kg, VLOS, max. 120 m AGL, nič neshadzovať, rešpektovať vzdušný priestor.
-- Obmedzenia: počasie (vietor, viditeľnosť), CHKO, zastavané územie, vzdialenosť od budov, železnice/cesty/el. vedenie, letiská, no-go zóny.
-- Overenie priestoru: https://dronemap.gov.cz/ (predtým DronView), https://dron.caa.cz/, https://letejtezodpovedne.cz/
+- **5 Špecifikácia:** cieľová skupina, 3–5 scenárov použitia („návštevník chce…“), krátke porovnanie s existujúcimi mapami/webmi o mieste.
+- **6 Návrh dizajnu:** wireframe + mini štýl (farby, písmo, sada ikon), ten istý štýl v mape aj v UI.
+- **8 Otestovanie:** desktop + mobil, Chrome/Firefox/Safari, všetky vrstvy a odkazy fungujú, rýchlosť načítania, atribúcie.
+- **9 Prezentácia:** živé demo webu + odkaz na GitHub.
 
-## Vzory z minulých rokov (overené 5. 12. 2026)
+## Kontrolný zoznam na odovzdanie
 
-Všetky funkčné vzory sú **statický web na GitHub Pages + Leaflet 1.9.4**, vlastné ortofoto ako XYZ dlaždice hostované na **`https://gis.upol.cz/<projekt>/{z}/{x}/{y}.png`** (server katedry), tematické vrstvy ako GeoJSON.
+Odvodené zo zadania; položky označené (návrh) v slajdoch výslovne nie sú.
 
-| Projekt | Téma | Čo robí | Technológia / poznámka |
-|---|---|---|---|
-| [Hrad Brníčko](https://dzejkob1.github.io/vygeo_semestralka/) (2025) | zrúcanina hradu | bočný panel s históriou a obrázkami, ortofoto, polygóny častí hradu, číslované body s vlastnými ikonami, prepínanie podkladov | Leaflet, Mapy.cz API (letecká, turistická), CARTO, ortofoto gis.upol.cz, GeoJSON z GitHub raw. **Najlepší vzor.** |
-| [Prachárna](https://pkubecek.github.io/pracharna/) (2025) | záhradná reštaurácia | web firmy (galéria, menu PDF, kontakt) s orientačnou mapou, filtre kategórií, vlastné divIcon ikony, natočená mapa | Leaflet, CARTO, Esri World Imagery, Font Awesome, Google Fonts. Dobrý príklad „reálneho klienta“. |
-| [Cross Loučka](https://barcajan.github.io/semestralka/) (2025) | motokrosová trať | výber trate (ľahká/stredná/ťažká), legenda, **stav trate podľa aktuálneho počasia** (Open-Meteo API), minimapa | Leaflet + leaflet-minimap, Mapy.cz basic, OSM, ortofoto gis.upol.cz, Open-Meteo. Pekná interaktivita navyše. |
-| [Blatecká štěrkovna](https://kolibac-legacy.github.io/dron-morava/) (2025) | pieskovňa pri Morave | bočný panel s popisom, vektorizované krajinné triedy (voda, les, lúka, polia, cesty), legenda | Leaflet + leaflet-ajax, Mapy.cz aerial, GeoJSON v `./layers/`. Mirror: visegradmapping.github.io/dron-morava-vise. Časť podkladových dlaždíc sa nenačítava. |
-| [Hřiště Řepčín](https://greskr.github.io/hriste_repcin/semestralka.html) (2024) | futbalové ihrisko | web klubu + mapa s ikonami | Leaflet (bez verzie) + esri-leaflet `basemapLayer` – **dnes rozbité („API key required“)**. Odstrašujúci príklad. |
-| [Fort II Radíkov](https://kiryvo.github.io/semestralka_vygeo/) (2024) | pevnosť | jednoduchá mapa: ortofoto + GeoJSON + markery | Leaflet, Esri imagery, ortofoto gis.upol.cz. Minimalistické. |
-| mikeskap.cekuj.net/vygeo (2024) | – | **404, nefunguje** | – |
+- [ ] Web beží online a odkaz bude fungovať aj po semestri (GitHub Pages)
+- [ ] Zdrojový kód na GitHube
+- [ ] Vlastné ortofoto ako podklad
+- [ ] Vlastné GPS dáta: body, línie, polygóny
+- [ ] Cudzí podklad (ZM od ČÚZK a/alebo Mapy.com)
+- [ ] Cudzie tematické dáta (open data)
+- [ ] Jednotný vizuálny štýl a vlastné ikony
+- [ ] Legenda a správne atribúcie (© ČÚZK, logo a copyright Mapy.com, © OpenStreetMap, vlastné dáta) (návrh)
+- [ ] README v repe: o čom app je, autori, zdroje dát, použité knižnice (návrh)
+- [ ] Otestované na desktope aj mobile (návrh)
+- [ ] Prezentácia
 
-### Čím sa inšpirovať
-- Layout „bočný panel s obsahom + veľká mapa“ (Brníčko, štěrkovna).
-- Prepínanie podkladov (Mapy.cz / OSM / vlastné ortofoto) + vrstvy s legendou.
-- Vlastné ikony a jednotná farebná schéma = splnenie požiadavky na vizuálny štýl.
-- Jedna „živá“ funkcia navyše (počasie cez Open-Meteo, filtre, výber trás).
-- Kontext reálneho miesta/klienta (Prachárna).
+## Lietanie s dronom (slajdy 5–14)
 
-### Čomu sa vyhnúť
-- Neverzované CDN knižnice a deprecated služby (esri `basemapLayer`) – po roku nefungujú.
-- Hosting mimo GitHub Pages (free hosting zanikol → 404).
-- API kľúče v kóde: Mapy.cz kľúč obmedziť na doménu (referer) v administrácii Mapy.cz API.
+Pre zber dát, web sa toho týka len nepriamo.
 
-## Odporúčaný stack
+- **Požiadavky:** registrácia dronu (štítok KGI); oprávnenie pilota A1–A3: oboznámiť sa s príručkou výrobcu, online výcvik ÚCL, online test (40 otázok, treba 30 správne).
+- **Všeobecné zásady:** na dohľad, počasie, bezpečnosť, batérie.
+- **Otvorená kategória podľa ÚCL:** max. vzletová hmotnosť pod 25 kg, vizuálny dohľad, max. 120 m nad zemou, žiadny nebezpečný náklad ani zhadzovanie, nekolidovať s obmedzeniami vzdušného priestoru (overiť v DroneMap), pravidlá podkategórií A1–A3.
+- **Obmedzenia (slajd 8):** počasie (vietor, viditeľnosť), ročné obdobie, CHKO, zastavané územie, vzdialenosť od budov, železnice, cesty, el. vedenie, letiská, jadrové elektrárne, Hrad, no-go zóny, výška letu.
+- **Fotka tabule (slajd 8)**, prepis ručného písma, niektoré slová sú neisté: téma „FORTY“ a k nej no-go zóny (železnica, cesty, drôty VN), ľudia, vtáctvo, status pamiatky; les / terén; všeobecne 120 m, počasie, ročné obdobie, dohľadnosť dronu; „100 m → 3 cm“ (rozlíšenie snímok pri výške letu 100 m).
+- **Tipy (slajd 14, Sokotra):** vždy na dohľad, snímať vždy kolmo, tienidlo displeja vs. FPV, pristávať do ruky alebo na heliport, naučiť sa lietať vopred (trenažér), najprv skúšobný let na mieste a až potom ostrý, na spracovanie Agisoft. Článok: <https://www.mdpi.com/1999-4907/14/4/766>
+- **Odkazy:** <https://letejtezodpovedne.cz/>, <https://www.caa.cz/provoz/bezpilotni-letadla/online-skoleni-a-informace-k-vyuziti/>, <https://dron.caa.cz/>, <https://dronemap.gov.cz/> (predtým dronview.rlp.cz), <https://portal.gov.cz/rozcestniky/letani-s-dronem-RZC-101>
 
-- **Leaflet 1.9.4** (pinnutá verzia), čistý HTML/CSS/JS, bez build kroku → GitHub Pages.
-- Podklady: Mapy.cz REST tiles (API kľúč s obmedzením na doménu), OSM; vlastné ortofoto ako XYZ dlaždice (gis.upol.cz alebo priamo v repe, ak je malé).
-- Tematické dáta: GeoJSON v **EPSG:4326** (Leaflet ich inak nezobrazí správne).
-- Open data: napr. ČÚZK/INSPIRE WMS, data.gov.cz, open-data krajov/miest.
+## Navrhované technické riešenie
+
+### Odporúčanie
+
+**Leaflet 1.9.4 s pevnou verziou + čisté HTML/CSS/JS bez build kroku, hosting na GitHub Pages.**
+
+- Rovnakú kombináciu majú všetky funkčné vzory, takže to vyučujúci pozná a vieme, že funguje.
+- Na rastrové ortofoto + GeoJSON vrstvy úplne stačí a má pluginy na všetko, čo budeme chcieť (porovnanie vrstiev, fullscreen, minimapa, geolokácia).
+- Leaflet 2.0 je k 3. 12. 2026 stále len beta (beta 6), takže ho nepoužijeme. Verziu v URL CDN treba uviesť napevno (`leaflet@1.9.4`). Bez nej by sa po vydaní 2.0 načítala nová verzia a kód by sa mohol rozbiť.
+
+Druhá možnosť je **MapLibre GL JS**: oplatí sa len vtedy, ak bude jadrom práce 3D (terén alebo DSM z dronu, natáčanie mapy). Je zložitejší a pre 2D ortofoto a vrstvy nič podstatné nepridá.
+
+### Podkladové mapy z cudzích služieb
+
+- **ČÚZK ZTM** (presne „ZM“ zo zadania), bez kľúča, EPSG:3857:
+  `https://ags.cuzk.gov.cz/arcgis1/rest/services/ZTM_WM/MapServer/tile/{z}/{y}/{x}` (pozor, poradie je `{y}/{x}`), atribúcia „© ČÚZK“.
+  Na tom istom serveri je aj `ORTOFOTO_WM` (štátne ortofoto), ktoré sa dá použiť na porovnanie s našim ortofotom.
+- **Mapy.com REST API** (bývalé Mapy.cz): sady `basic`, `outdoor`, `aerial`, `winter`, `names-overlay`.
+  Treba registráciu a API kľúč. Bezplatný tarif dáva 250 000 kreditov mesačne a 1 dlaždica stojí 1 kredit.
+  Povinné je logo Mapy.com nad mapou (klikateľné, výška aspoň 30 px) a text „Seznam.cz a.s. a další“ s odkazom.
+  Kľúč bude v kóde verejne viditeľný, preto ho treba obmedziť na našu doménu (HTTP referrer) a len na službu mapových dlaždíc.
+
+### Vlastné ortofoto na webe
+
+- Z ortomozaiky (GeoTIFF) vygenerovať **XYZ dlaždice v EPSG:3857**: QGIS → *Generate XYZ tiles (Directory)*, prípadne `gdal2tiles.py --xyz` alebo MapTiler.
+- **Max. zoom:** na našej zemepisnej šírke (~49,6° s. š.) má z21 ≈ 4,8 cm/px a z22 ≈ 2,4 cm/px. Pri GSD okolo 3 cm stačí z21, z22 len ak to objem dovolí.
+- **Formát:** PNG zachová priehľadné okraje, ale pri fotkách je niekoľkonásobne väčší ako JPG.
+- **Hosting**, dve osvedčené cesty zo vzorov:
+  - server katedry `https://gis.upol.cz/<projekt>/{z}/{x}/{y}.png` (4 zo 6 vzorov), treba sa dohodnúť s vyučujúcim;
+  - priečinok `tiles/` priamo v repe (2 vzory); GitHub Pages má limit 1 GB na web a odporúčaných 1 GB na repo, súbor nad 100 MB GitHub neprijme.
+
+### Tematické dáta
+
+- **GeoJSON v EPSG:4326** (WGS84, poradie lon/lat), UTF-8, jedna vrstva = jeden súbor v `data/`, načítané relatívnou cestou, nie cez raw.githubusercontent.com.
+- Štýly a ikony v jednom mieste (konfigurácia vrstiev), aby legenda a mapa vždy sedeli.
+
+### Navrhovaná štruktúra repa (keď prídu dáta)
+
+```
+index.html
+css/style.css
+js/app.js        – inicializácia mapy, vrstvy, UI
+js/layers.js     – konfigurácia vrstiev (zdroj, štýl, legenda, popup)
+data/*.geojson   – vlastné a open data vrstvy
+img/             – fotky, vlastné SVG ikony, logo
+tiles/           – ortofoto (ak nebude na gis.upol.cz)
+docs/            – tieto poznámky
+```
+
+## Otvorené otázky (treba doplniť od skupiny)
+
+1. Téma, lokalita a cieľová skupina. Na tabuli v prezentácii je téma „FORTY“, je to aj naša téma?
+2. Termín odovzdania a prezentácie.
+3. Jazyk webu: čeština, alebo slovenčina?
+4. Kde bude ortofoto: gis.upol.cz (opýtať sa vyučujúceho), alebo v repe?
+5. Kto z tímu zaregistruje projekt na developer.mapy.com a vytvorí API kľúč (ak chceme Mapy.com)?
+6. Kto má mať prístup do repa (pridať spolužiakov ako collaborators)?
