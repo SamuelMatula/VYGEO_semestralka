@@ -448,7 +448,7 @@
     setTimeout(finish, 1500);
   }
 
-  /* ---------- Naše ortofoto (vždy navrchu) a porovnanie s Esri (posuvník) ---------- */
+  /* ---------- Naše ortofoto (vždy navrchu) a porovnanie s ČÚZK (posuvník) ---------- */
   var compare = (function () {
     var pane = map.createPane('orthoPane');
     pane.style.zIndex = 250;
@@ -511,7 +511,7 @@
       var nw = map.containerPointToLayerPoint([0, 0]);
       var se = map.containerPointToLayerPoint(size);
       var cut = map.containerPointToLayerPoint([x, 0]).x;
-      // vľavo ortofoto Esri, vpravo naše ortofoto z dronu
+      // vľavo ortofoto ČÚZK, vpravo naše ortofoto z dronu
       pane.style.clip = 'rect(' + nw.y + 'px, ' + se.x + 'px, ' + se.y + 'px, ' + cut + 'px)';
       line.style.transform = 'translateX(' + x + 'px)';
       var r = visibleRect();
@@ -582,7 +582,7 @@
         if (reduceMotion) {
           setX(target);
         } else {
-          // ortofoto Esri sa vysunie zľava až po stred
+          // ortofoto ČÚZK sa vysunie zľava až po stred
           x = clampX(r.left);
           update();
           setTimeout(function () { animateTo(target); }, 150);

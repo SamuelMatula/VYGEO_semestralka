@@ -22,14 +22,14 @@ window.APP_CONFIG = {
     keepVisible: 0.2,
   },
 
-  // Podkladové mapy. Esri World Imagery je v Česku ortofoto ČÚZK (snímek 27. 4. 2024).
+  // Podkladové mapy. Ortofoto ČR od ČÚZK: dlaždice Web Mercator do z20, v lese snímek z 15. 6. 2024.
+  // Podmínky ČÚZK: uvést „ČÚZK – on-line“ a odkaz na podmínky poskytování síťových služeb.
   baseLayers: {
     ortofoto: {
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      url: 'https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}',
       options: {
         maxNativeZoom: 20,
-        attribution: 'Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a> | ' +
-          'Zdroj: Esri, Vantor, Earthstar Geographics, ČÚZK, GIS User Community',
+        attribution: 'Ortofoto ČR &copy; <a href="https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-sitovych-sluzeb-CUZK.aspx" target="_blank" rel="noopener">ČÚZK</a> – on-line',
       },
     },
     mapa: {
@@ -48,10 +48,10 @@ window.APP_CONFIG = {
     options: {
       minNativeZoom: 14,
       maxNativeZoom: 21,
-      attribution: 'Ortofoto z dronu: tým projektu, 8. 11. 2026',
+      attribution: 'Ortofoto z dronu: tým projektu, 29. 10. 2026',
     },
-    labelLeft: 'Esri · 27. 4. 2024',
-    labelRight: 'Dron · 8. 11. 2026',
+    labelLeft: 'ČÚZK · 15. 6. 2024',
+    labelRight: 'Dron · 29. 10. 2026',
   },
 
   // Body z vlastného zberu. Dve skupiny značiek: pamětihodnosti (kruh) a vybavení (štvorec).
@@ -174,11 +174,11 @@ window.APP_CONFIG = {
   project: 'Vývoj geoaplikací · Katedra geoinformatiky UP Olomouc · 2026',
 
   sources: [
-    { name: 'Ortofoto z dronu', detail: 'vlastní snímkování 8. 11. 2026, Agisoft Metashape, dorovnáno na Ortofoto ČR' },
+    { name: 'Ortofoto z dronu', detail: 'vlastní snímkování 29. 10. 2026, Agisoft Metashape, dorovnáno na Ortofoto ČR' },
     { name: 'Body a fotografie', detail: 'vlastní sběr v terénu' },
     { name: 'Cyklostezky a hranice lesa', detail: 'vlastní vektorizace z ortofota' },
     { name: 'Plánovaná cyklostezka', detail: 'mapa na informační tabuli v lese, orientačně' },
-    { name: 'Ortofoto (podklad)', detail: 'Esri World Imagery, snímek ČÚZK z 27. 4. 2024', url: 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9' },
+    { name: 'Ortofoto (podklad)', detail: 'Ortofoto ČR, ČÚZK – on-line, snímek z 15. 6. 2024', url: 'https://geoportal.gov.cz/php/micka/record/basic/CZ-CUZK-AGS-ORTOFOTO-MERCATOR?dlang=cze' },
     { name: 'Mapa (podklad)', detail: 'přispěvatelé OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' },
     {
       name: 'Rozliv Q20',

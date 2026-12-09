@@ -7,8 +7,8 @@ Holický les je rekreační les na jihu Olomouce mezi Holicemi, Novými Sady a N
 ## Co aplikace umí
 
 - jedna stránka: mapa přes celou obrazovku a plovoucí panel (na mobilu vysouvací list),
-- podkladové mapy Ortofoto (Esri World Imagery, v Česku snímek ČÚZK z 27. 4. 2024) a Mapa (OpenStreetMap); naše ortofoto z dronu (8. 11. 2026) je v obou režimech vždy navrchu, podklad tvoří jen okolí,
-- režim **Porovnat**: posuvník, vlevo ortofoto Esri, vpravo naše ortofoto z dronu,
+- podkladové mapy Ortofoto (Ortofoto ČR od ČÚZK, snímek z 15. 6. 2024) a Mapa (OpenStreetMap); naše ortofoto z dronu (29. 10. 2026) je v obou režimech vždy navrchu, podklad tvoří jen okolí,
+- režim **Porovnat**: posuvník, vlevo ortofoto ČÚZK, vpravo naše ortofoto z dronu,
 - body z vlastního sběru ve dvou skupinách značek: pamětihodnosti (kříž, památný strom) a vybavení (přístřešky, hřiště), popup s jednou fotkou,
 - stávající cyklostezka (vektorizace z našeho ortofota), plánovaná cyklostezka a in-line okruh a hranice lesa,
 - cizí tematická data: modelový rozliv dvacetileté vody Q20 (Statutární město Olomouc, 10/2023),
@@ -65,10 +65,10 @@ Ortomozaika z Agisoftu byla na okrajích posunutá oproti skutečnosti až o 30�
 
 ## Zdroje dat
 
-- Ortofoto z dronu – vlastní snímkování 8. 11. 2026, zpracováno v Agisoft Metashape, dorovnáno na Ortofoto ČR
+- Ortofoto z dronu – vlastní snímkování 29. 10. 2026, zpracováno v Agisoft Metashape, dorovnáno na Ortofoto ČR
 - Body, fotografie, cyklostezky a hranice lesa – vlastní sběr v terénu a vektorizace z ortofota
 - Plánovaná cyklostezka a in-line okruh – mapa na informační tabuli v lese (orientačně)
-- Ortofoto (podklad) – [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9), Powered by Esri; zdroj: Esri, Vantor, Earthstar Geographics, ČÚZK, GIS User Community
+- Ortofoto (podklad) – Ortofoto ČR, ČÚZK – on-line ([prohlížecí služba ORTOFOTO_WM](https://geoportal.gov.cz/php/micka/record/basic/CZ-CUZK-AGS-ORTOFOTO-MERCATOR?dlang=cze), snímek z 15. 6. 2024), [podmínky poskytování síťových služeb ČÚZK](https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-sitovych-sluzeb-CUZK.aspx)
 - Mapa (podklad) – © [přispěvatelé OpenStreetMap](https://www.openstreetmap.org/copyright)
 - Rozliv dvacetileté vody (Q20) – Statutární město Olomouc, [mapa předpokládaných rozlivů](https://smol.maps.arcgis.com/apps/instant/basic/index.html?appid=c069ed8c618f4ccaaf33d4e1fc457aca) podle hydrotechnických výpočtů pro III. etapu protipovodňových opatření (10/2023); v aplikaci výřez okolí lesa se zjednodušenou geometrií (`data/rozliv_q20.geojson`). Jde o model, ne o skutečný rozsah povodně v roce 2024.
 - Písmo Inter – © The Inter Project Authors, SIL Open Font License 1.1
